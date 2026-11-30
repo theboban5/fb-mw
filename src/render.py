@@ -1047,9 +1047,10 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
                     standings.group_key(cluster_of(x)) if has_groups else (False, ""),
                     x.date, x.kickoff == "", x.kickoff, x.home_code),
             )
-            v2.append(f'<tbody class="v2-md-group" data-md="{md}">')
-            header = (md_labels or {}).get(md)
-            header = escape(header.upper()) if header else f"MATCHDAY {md}"
+            label = (md_labels or {}).get(md) or f"Matchday {md}"
+            v2.append(f'<tbody class="v2-md-group" data-md="{md}" '
+                      f'data-md-name="{escape(label, quote=True)}">')
+            header = escape(label.upper())
             v2.append(
                 f'<tr class="v2-md-row"><td colspan="{colspan}">{header}</td></tr>'
             )
@@ -1141,6 +1142,24 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
         if legend:
             v2.append(legend)
         v2.append("</div>")  # /v2-results-outer
+        # Previous / next at the foot of the list, because a reader who has
+        # scrolled through a matchday has long since stopped seeing the chips
+        # and does not read them as pages anyway. The same bargain as the
+        # pager above: hidden until JS takes it over, and the script fills the
+        # names in from each group's data-md-name ("Matchday 14", "Semi-finals",
+        # "April 2025"), so the two can never disagree about where they are.
+        v2.append('<nav class="v2-md-foot" data-md-foot hidden '
+                  'aria-label="Other matchdays">')
+        for edge, word, arrow in (("prev", "Previous", "&lsaquo;"),
+                                  ("next", "Next", "&rsaquo;")):
+            v2.append(
+                f'<button type="button" class="v2-md-step v2-md-step-{edge}" '
+                f'data-md-step="{edge}">'
+                f'<span class="v2-md-step-arrow" aria-hidden="true">{arrow}</span>'
+                f'<span class="v2-md-step-text"><span class="v2-md-step-word">'
+                f'{word}</span><span class="v2-md-step-name" data-md-step-name>'
+                f'</span></span></button>')
+        v2.append("</nav>")  # /v2-md-foot
     v2.append("</div>")  # /v2-content
 
     return "\n".join(v2)

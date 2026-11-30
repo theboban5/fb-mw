@@ -755,6 +755,50 @@ a.v2-season-opt:hover { background: rgba(255,255,255,0.08); color: #ffffff; }
 .v2-md-nav:disabled { opacity: 0.35; cursor: default; }
 .v2-md-group[hidden] { display: none; }
 
+/* Previous / next at the foot of a results page: the pager's arrows again,
+   where a reader who has scrolled a matchday actually is. Two halves of one
+   row so "Next" stays on the right when there is no "Previous". */
+.v2-md-foot {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 6px;
+}
+.v2-md-foot[hidden] { display: none; }
+.v2-md-step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid #d8d8d8;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1c1c1c;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.v2-md-step[hidden] { visibility: hidden; display: flex; }
+.v2-md-step-next { flex-direction: row-reverse; text-align: right; }
+.v2-md-step-arrow { flex: 0 0 auto; font-size: 1.4rem; line-height: 1; color: #0b6b3a; }
+.v2-md-step-text { min-width: 0; display: flex; flex-direction: column; }
+.v2-md-step-word {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a9099;
+}
+.v2-md-step-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* V2 results - table */
 .v2-results-outer {
   overflow-x: auto;
