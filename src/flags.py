@@ -97,6 +97,7 @@ _NAMES = {
     "Zanzibar": "tz",
     "Zimbabwe": "zw",
     # ── Everyone else the Scorchers have met or plausibly will ───────────
+    "Albania": "al",
     "Argentina": "ar",
     "Australia": "au",
     "Austria": "at",

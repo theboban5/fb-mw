@@ -977,6 +977,29 @@ class NTTeamData:
     def competition_fixtures(self, competition: str) -> "list[NTMatch]":
         return [m for m in self.fixtures if m.competition == competition]
 
+    @property
+    def current_groups(self) -> "list[NTGroup]":
+        """The group tables the home page leads with: the current competition's.
+
+        `groups` is every table the team has ever had a row in, and the home
+        page drew all of them — so the Yongchuan tournament arrived under
+        WAFCON's Group C and its bracket, three months after both were over.
+        A table belongs to the current competition when its competition_name
+        IS the nt_matches name. When none is (WAFCON's table is "2026 Women's
+        Africa Cup of Nations", its matches "WAFCON"), every table shows, as
+        before: a table nobody can place is still better shown than lost.
+        """
+        current = self.current_competition
+        ours = [g for g in self.groups if current and g.competition_name == current]
+        return ours or self.groups
+
+    @property
+    def current_brackets(self) -> "list[NTBracket]":
+        """The knockout brackets that go with `current_groups`, by the same join
+        `_brackets_for` makes."""
+        names = {g.competition_name for g in self.current_groups}
+        return [b for b in self.brackets if b.competition_name in names]
+
 
 _group_by_position = lineups.group_by_position
 

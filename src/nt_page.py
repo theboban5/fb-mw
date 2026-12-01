@@ -767,9 +767,9 @@ def render_home(team_data, fl, flag_url="", player_href=None) -> str:
         # A group whose every row is blank (MW_M's 2026 Four Nations row: a
         # name and no figures) is a placeholder, and a placeholder renders
         # nothing — it was a line of dashes above the real fixtures.
-        *[_group_table(g, fl) for g in team_data.groups
+        *[_group_table(g, fl) for g in team_data.current_groups
           if any(r.played or r.points or r.position for r in g.rows)],
-        *[_bracket(b, fl) for b in team_data.brackets],
+        *[_bracket(b, fl) for b in team_data.current_brackets],
         result_block,
         fixture_block,
     ])
@@ -881,8 +881,8 @@ def build_page(dist, templates_dir, static_dir, team_data, ds, updated,
 
 def landing_meta(team_data) -> str:
     """The caption for this team's landing-page card: its current competition."""
-    if team_data.groups:
-        return f"National Team &middot; {escape(team_data.groups[0].competition_name)}"
+    if team_data.current_groups:
+        return f"National Team &middot; {escape(team_data.current_groups[0].competition_name)}"
     return "National Team"
 
 

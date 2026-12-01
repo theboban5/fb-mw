@@ -804,6 +804,40 @@ class HomePageTest(unittest.TestCase):
         self.assertIn("Recent Results", home)
         self.assertIn("Tanzania", home)
 
+    def test_home_shows_only_the_current_tournaments_table(self):
+        # WAFCON's table is named "2026 Women's Africa Cup of Nations" and its
+        # matches "WAFCON", so it matches nothing; Yongchuan's table carries
+        # its matches' name exactly, and is the only one the home page draws.
+        matches = MATCH_HEADER + (
+            "36,MW_W,2026-07-28,WAFCON,Nigeria,away,TRUE,,,,3,2,played,,"
+            "FALSE,FALSE,\n"
+            "50,MW_W,2026-11-28,Yongchuan International Tournament,Albania,"
+            "home,TRUE,,,,4,3,played,,FALSE,FALSE,\n"
+            "52,MW_W,2026-12-04,Yongchuan International Tournament,China,"
+            "away,FALSE,,,,,,scheduled,,FALSE,FALSE,\n")
+        comps = M36_COMPS + (
+            "MW_W,Yongchuan International Tournament,,1,1,1,0,0,3,2026-11-28,"
+            ",,4,3\n"
+            "ALBANIA_W,Yongchuan International Tournament,,4,1,0,0,1,0,"
+            "2026-11-28,,Albania,3,4\n")
+        td = load(matches=matches, goals=GOAL_HEADER, lineups=LINEUP_HEADER,
+                  comps=comps)
+        self.assertEqual(len(td.groups), 2)
+        self.assertEqual([g.competition_name for g in td.current_groups],
+                         ["Yongchuan International Tournament"])
+        home = pages(td)["index.html"]
+        self.assertIn("Albania", home)
+        self.assertNotIn("Group C", home)
+        self.assertEqual(nt_page.landing_meta(td),
+                         "National Team &middot; Yongchuan International Tournament")
+
+    def test_a_table_no_competition_name_matches_still_shows(self):
+        # The default fixture's table is WAFCON's under its long name: no
+        # current table can be placed, so every table shows, as before.
+        td = load()
+        self.assertEqual(td.current_groups, td.groups)
+        self.assertIn("Group C", pages(td)["index.html"])
+
     def test_home_falls_back_to_a_capped_list_without_a_tournament(self):
         rows = "".join(
             f"{i},MW_W,2026-0{i}-01,Friendly,Kenya,home,FALSE,,,,1,0,played,,"
