@@ -20,6 +20,7 @@ MW_SL,MW_2022,,round_robin_2x,16,0,3,3,1,complete
 MW_SL,MW_2023,,round_robin_2x,16,0,3,3,1,complete
 MW_SL,MW_2024,,round_robin_2x,16,0,3,3,1,complete
 MW_SL,MW_2025,,round_robin_2x,16,0,3,3,1,complete
+MW_PFAC,MW_2026_27,,knockout,39,,,3,1,active
 MW_BDU14,MW_2026_27,,,16,,,3,1,active
 MW_MDU20,MW_2026_27,,,16,,,3,1,active
 MW_MDU14,MW_2026_27,,,16,,,3,1,active
