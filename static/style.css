@@ -2341,6 +2341,10 @@ table.nt-table {
 .pl-th-ga { text-align: right; width: 1.6rem; }
 .pl-opp { font-weight: 600; }
 .pl-score { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* The result links to the match page. Underlined on hover only: a column of
+   underlined results would read as a column of warnings. */
+.pl-score-link { color: inherit; text-decoration: none; }
+.pl-score-link:hover { text-decoration: underline; }
 .pl-role { white-space: nowrap; font-size: 0.68rem; font-weight: 700; color: #9aa1ab; }
 .pl-min { font-weight: 700; }
 /* Named as a substitute and never used. Quieter than XI/SUB because it is the
@@ -3082,6 +3086,19 @@ h1.el-brand-name { margin: 0; font-size: 1.15rem; line-height: 1.2; }
 }
 a.mp-team:hover .mp-name { color: var(--accent); }
 .mp-crest { width: 56px; height: 56px; object-fit: contain; }
+/* A national-team match page (nt_match_page.py) has flags where a crest goes.
+   Flags are not one shape (2:1 Nigeria, 3:2 Malawi, 7:10 Albania), so the
+   HEIGHT is fixed and the width follows: a fixed width put "Malawi" and
+   "Albania" at two different heights under the score. The margin makes up
+   the crest's 56px, so the names sit where a league page's do. */
+.mp-crest.mp-flag {
+  width: auto;
+  height: 40px;
+  max-width: 72px;
+  margin: 8px 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.12);
+}
 .mp-name {
   font-size: 0.95rem;
   font-weight: 800;
@@ -3209,6 +3226,7 @@ a.mp-team:hover .mp-name { color: var(--accent); }
 }
 .mp-form-row + .mp-form-row { border-top: 1px solid var(--line); }
 .mp-form-crest { width: 20px; height: 20px; object-fit: contain; flex: 0 0 auto; }
+.mp-form-crest.mp-flag { height: auto; border-radius: 2px; }
 .mp-form-name {
   flex: 1 1 auto;
   min-width: 0;

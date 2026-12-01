@@ -179,6 +179,17 @@ class NTMatch:
         return self.source_type == "backfill"
 
     @property
+    def page_key(self) -> str:
+        """This match's key in the build's set of match pages: "nt-744".
+
+        National-team ids are bare integers (next_nt_id casts every one) and
+        /match/ is shared with the league pages, so the prefix is what keeps
+        one from ever answering to the other's id. Whether a page is written
+        under it is nt_match_page.page_ids' decision, not this property's.
+        """
+        return f"nt-{self.match_id}"
+
+    @property
     def country_key(self) -> str:
         """The opponent for a head-to-head: Swaziland and Eswatini are one."""
         return self.opponent_country or self.opponent

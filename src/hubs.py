@@ -422,6 +422,10 @@ class Appearance:
     # appear in — see Career.side. An international is false: a tournament is
     # not a level either.
     league: bool = False
+    # The match's key in the build's set of match pages: a league match_id,
+    # or NTMatch.page_key ("nt-744"). The two schemas share no ids, and this
+    # is the one string that means the same thing for both.
+    page_key: str = ""
 
     @property
     def sort_key(self):
@@ -625,7 +629,7 @@ def _club_appearances(ds):
             goals=goals_by.get((r.player_id, r.match_id), 0),
             assists=assists_by.get((r.player_id, r.match_id), 0),
             played=_playable(r), motm=getattr(r, "motm", False),
-            league=_is_league(ds, m.competition_id),
+            league=_is_league(ds, m.competition_id), page_key=m.match_id,
             yellow_card=r.yellow_card, yellow_red_card=r.yellow_red_card,
             red_card=r.red_card, scoreline=scoreline, outcome=outcome,
         ))
@@ -745,6 +749,7 @@ def _national_appearances(ntd):
             date=m.date, competition=m.competition, opponent=m.opponent,
             team_label=team.team_name if team else r.team_id,
             club_id="", team_id=r.team_id, national=True, home=m.home_away == "home",
+            page_key=m.page_key,
             started=r.role == "starting",
             minute_on=r.minute_on, minute_off=r.minute_off,
             captain=r.captain, shirt_number=r.shirt_number, position=r.position,
@@ -915,7 +920,7 @@ def _profile_header(player, career, ds, club_hub_ids) -> str:
     )
 
 
-def _match_stat_row(a, show_side=False) -> str:
+def _match_stat_row(a, show_side=False, match_href=None) -> str:
     """One match on the profile: what happened, in the order it is asked about.
 
     Deliberately not the site's results row: the question on a profile is "how
@@ -954,6 +959,10 @@ def _match_stat_row(a, show_side=False) -> str:
     score = (f'<span class="pl-res pl-res-{a.outcome.lower()}">'
              f'{escape(a.outcome)}</span> {escape(a.scoreline)}'
              if a.outcome else escape(a.scoreline))
+    # The result is the link to the match, as the score is on a results table.
+    href = match_href(a.page_key) if match_href and score else ""
+    if href:
+        score = f'<a class="pl-score-link" href="{escape(href)}">{score}</a>'
 
     return (
         f'<tr class="pl-cap-row"><td colspan="5">'
@@ -1064,7 +1073,7 @@ def _bench_note(career) -> str:
             f'{"es" if n != 1 else ""} without coming on. No appearances yet.</p>')
 
 
-def _match_stats(career) -> str:
+def _match_stats(career, match_href=None) -> str:
     """Every match on this player's record, played or not, newest first.
 
     WHAT WAS WRONG. The table listed `appearances` only, so a player who came
@@ -1088,7 +1097,7 @@ def _match_stats(career) -> str:
         "</tr></thead>"
     )
     show_side = len({a.team_label for a in rows_for}) > 1
-    rows = [_match_stat_row(a, show_side) for a in rows_for]
+    rows = [_match_stat_row(a, show_side, match_href) for a in rows_for]
     shown, hidden = rows[:MATCH_ROWS_SHOWN], rows[MATCH_ROWS_SHOWN:]
     out = [
         '<h3 class="v2-sec-title">Match Stats</h3>',
@@ -1130,7 +1139,7 @@ def _goal_row_team(ds, team_id, club_hub_ids) -> str:
 
 
 def build_player_pages(dist, templates_dir, static_dir, ds, updated,
-                       club_hub_ids=frozenset(), ntd=None):
+                       club_hub_ids=frozenset(), ntd=None, match_pages=None):
     """Write /players/{player_id}.html for everyone who has done something.
 
     Until team sheets existed a page meant a goal, so a player with 30
@@ -1152,6 +1161,7 @@ def build_player_pages(dist, templates_dir, static_dir, ds, updated,
     page_ids = player_page_ids(ds, credits, own_goals, careers)
     squads = squads_by_team(careers, page_ids)
     empty_career = Career(appearances=[], goals=0, assists=0)
+    match_href = render.match_href_for("../", match_pages)
 
     count = 0
     for player_id in sorted(page_ids):
@@ -1213,7 +1223,7 @@ def build_player_pages(dist, templates_dir, static_dir, ds, updated,
             _profile_header(player, career, ds, club_hub_ids),
             _summary_tiles(career),
             _bench_note(career),
-            _match_stats(career),
+            _match_stats(career, match_href),
             goals_section,
             _switch_player(player_id, career, squads, ds),
             "</div>",

@@ -31,8 +31,8 @@ sys.path.insert(0, ROOT)
 
 import validate  # noqa: E402
 from src import (adapt, dataset, derby, events, flags, home, hubs,  # noqa: E402
-                 match_page, matches_page, nt, nt_page, og_card, officials,
-                 render, scorers, quiz, search, standings, trending)
+                 match_page, matches_page, nt, nt_match_page, nt_page, og_card,
+                 officials, render, scorers, quiz, search, standings, trending)
 
 STATIC = os.path.join(ROOT, "static")
 TEMPLATES = os.path.join(ROOT, "templates")
@@ -904,7 +904,10 @@ def main(argv):
     # And the matches, for the same reason again: every list of matches on
     # the site — a day, a results tab, a club — links a score to its page,
     # and all of them are rendered before match_page writes a single one.
-    match_pages = match_page.match_page_ids(ds)
+    # The national teams' are in the same set under their own "nt-" keys
+    # (nt_match_page), so every one of those lists links them for free.
+    match_pages = (match_page.match_page_ids(ds)
+                   | nt_match_page.page_ids(nt_data))
 
     # Past seasons (adapt.archive_competition_seasons is the single source)
     # and the picker that reaches them, from the current table and from each
@@ -977,7 +980,8 @@ def main(argv):
     for team_data in national.values():
         nt_page.build_page(dist, TEMPLATES, STATIC, team_data, ds, updated,
                            club_hub_ids=club_hub_ids,
-                           player_page_ids=player_pages)
+                           player_page_ids=player_pages,
+                           match_pages=match_pages)
 
     # The by-date view. Collected before the homepage, which IS today's page
     # of it, and reused when the dated pages themselves are written below.
@@ -1007,17 +1011,21 @@ def main(argv):
         official_pages=official_pages, match_pages=match_pages,
         archived=archived)
     n_players = hubs.build_player_pages(dist, TEMPLATES, STATIC, ds, updated,
-                                        club_hub_ids=club_hub_ids, ntd=nt_data)
+                                        club_hub_ids=club_hub_ids, ntd=nt_data,
+                                        match_pages=match_pages)
     n_officials = officials.build_official_pages(
         dist, TEMPLATES, STATIC, ds, updated)
     # The link-preview cards (og_card.py). Written before the pages because
     # each page's <head> names its card.
-    match_cards = og_card.build_cards(dist, STATIC, ds, match_pages)
+    match_cards = og_card.build_cards(dist, STATIC, ds, match_pages, ntd=nt_data)
     n_matches = match_page.build_pages(
         dist, TEMPLATES, STATIC, ds, leagues, standings_by_slug, updated,
         club_hub_ids=club_hub_ids, player_pages=player_pages,
         official_pages=official_pages, page_ids=match_pages,
         cards=match_cards)
+    n_matches += nt_match_page.build_pages(
+        dist, TEMPLATES, STATIC, list(national.values()), updated,
+        player_pages=player_pages, page_ids=match_pages, cards=match_cards)
 
     # The by-date pages, written after the club hubs they link into.
     n_day_pages, n_match_dates = matches_page.build_pages(

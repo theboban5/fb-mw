@@ -356,8 +356,8 @@ def _row(home, mid, away, notes, fixture, href="", label=""):
     clubs left a 4rem strip in the middle as the only way into the match — and
     a reader tapping "Bullets 2–1 Wanderers" means that result. The clubs are
     one tap further, on the match page's scoreboard. A match with no page
-    (the national team's) keeps its club links, since there is nowhere else
-    for the line to go.
+    (a national-team match before nt_match_page.FIRST_YEAR) keeps its team
+    links, since there is nowhere else for the line to go.
 
     It is an anchor stretched over the row rather than an anchor AROUND it,
     because the row is a grid of the <li> and the list's dividers key off
@@ -429,19 +429,28 @@ def _nt_by_team(day):
                                     pair[0].team_name))
 
 
-def _nt_rows(team, matches, fl, prefix):
+def _nt_rows(team, matches, fl, prefix, match_href=None, dated=False):
     """The national-team lines: the home side on the left, flags for crests.
 
     Every other line on the day view reads home first, so "Malawi 21:00
     Egypt" for a match in Cairo read as a home game whatever the note said.
     `NTMatch.ours_first` is the rule, shared with /flames/ and /scorchers/;
     the note still says Home / Away / Neutral.
+
+    With `match_href` a line with a page (nt_match_page) is one link to it,
+    the league lines' rule, and "Malawi" stops linking to the team page —
+    that is one tap on, from the match page's scoreboard. `dated` puts the
+    date first in the note, for a list that spans days (a match page's
+    previous meetings).
     """
     page = nt_page.page_for(team.team_code)
-    ours_href = f"{prefix}{page.slug}/" if page else ""
     out = []
     for m in matches:
+        href = match_href(m.page_key) if match_href else ""
+        ours_href = f"{prefix}{page.slug}/" if page and not href else ""
         notes = [escape(m.competition)] if m.competition else []
+        if dated and m.date:
+            notes.insert(0, escape(render._format_date(m.date)))
         if m.ground_label:
             notes.append(escape(m.ground_label))
         if m.played:
@@ -458,7 +467,11 @@ def _nt_rows(team, matches, fl, prefix):
                        fl.img_for(m.opponent, "dm-crest dm-flag") or _crest(""),
                        "", their_side)
         home, away = m.sides(ours, theirs)
-        out.append(_row(home, mid, away, notes, fixture))
+        left, right = m.sides(nt_page.SIDE_NAME, m.opponent)
+        score = (" {}–{} ".format(*m.sides(m.team_score, m.opponent_score))
+                 if m.played else " v ")
+        out.append(_row(home, mid, away, notes, fixture, href,
+                        left + score + right))
     return out
 
 
@@ -647,7 +660,8 @@ def render_day(ds, day, iso, today, dates, dates_with_matches, static_dir,
             head = (f'<div class="day-comp-head">{logo}'
                     f'<span class="day-comp-name">{escape(team.team_name)}'
                     "</span></div>")
-        out.append(_card(head, _nt_rows(team, matches, fl, css_prefix)))
+        out.append(_card(head, _nt_rows(team, matches, fl, css_prefix,
+                                        match_href)))
 
     for group in day.groups:
         logo = render._league_logo_lookup(

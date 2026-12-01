@@ -153,18 +153,34 @@ def _meta_line(match, with_competition=True) -> str:
     return " &middot; ".join(escape(p) for p in parts)
 
 
-def _score_cell(match) -> str:
-    """The home side's score first, like the names either side of it."""
+def _score_cell(match, href="") -> str:
+    """The home side's score first, like the names either side of it.
+
+    With `href` (the match's own page) the score is the link, as on the
+    league results tables (render._score_cell): the names beside it are the
+    two countries, and the score is the one thing in the row about the match.
+    """
+    def cell(cls, inner):
+        if href:
+            inner = f'<a class="v2-res-link" href="{escape(href)}">{inner}</a>'
+        return f'<td class="{cls}">{inner}</td>'
+
     if not match.played:
-        return '<td class="v2-res-score v2-res-vs">vs</td>'
+        return cell("v2-res-score v2-res-vs", "vs")
     note = match.score_note
     note_html = f'<span class="v2-res-note">{escape(note)}</span>' if note else ""
     left, right = match.sides(match.team_score, match.opponent_score)
-    return f'<td class="v2-res-score">{left}:{right}{note_html}</td>'
+    return cell("v2-res-score", f"{left}:{right}{note_html}")
 
 
-def _match_rows(match, fl, extra_rows=()):
-    """The caption row + result row for one match, plus any extra full-width rows."""
+def _match_rows(match, fl, extra_rows=(), match_href=None):
+    """The caption row + result row for one match, plus any extra full-width rows.
+
+    `match_href` is render.match_href_for over the build's match pages, asked
+    with `NTMatch.page_key`; without one, or for a match with no page (before
+    nt_match_page.FIRST_YEAR), the score links nowhere.
+    """
+    href = match_href(match.page_key) if match_href else ""
     home, away = match.sides((SIDE_NAME, OUR_COUNTRY),
                              (match.opponent, match.opponent))
     out = [
@@ -174,7 +190,7 @@ def _match_rows(match, fl, extra_rows=()):
         f'{"" if match.played else " v2-res-row-fixture"}">'
         f'<td class="v2-res-home">{escape(home[0])}'
         f'{fl.img_for(home[1], "nt-flag nt-flag-post")}</td>'
-        f"{_score_cell(match)}"
+        f"{_score_cell(match, href)}"
         f'<td class="v2-res-away">'
         f'{fl.img_for(away[1], "nt-flag nt-flag-pre")}'
         f"{escape(away[0])}</td></tr>",
@@ -491,7 +507,7 @@ def _lineup_row(lineup, player_href) -> str:
 
 
 def _results(results, fl, title="Recent Results", empty="No results yet.",
-             more=None, player_href=None) -> str:
+             more=None, player_href=None, match_href=None) -> str:
     player_href = player_href or _player_href_for(())
     head = f'<h3 class="v2-sec-title">{escape(title)}</h3>'
     if not results:
@@ -499,7 +515,8 @@ def _results(results, fl, title="Recent Results", empty="No results yet.",
     body = "".join(
         _match_rows(r.match, fl,
                     extra_rows=(_scorers_row(r),
-                                _lineup_row(r.lineup, player_href)))
+                                _lineup_row(r.lineup, player_href)),
+                    match_href=match_href)
         for r in results
     )
     return head + _results_table(body) + (more or "")
@@ -544,11 +561,11 @@ def _credit(matches) -> str:
 # ── 5. Fixtures ──────────────────────────────────────────────────────────────
 
 def _fixtures(fixtures, fl, title="Upcoming Fixtures",
-              empty="No upcoming fixtures.", more=None) -> str:
+              empty="No upcoming fixtures.", more=None, match_href=None) -> str:
     head = f'<h3 class="v2-sec-title">{escape(title)}</h3>'
     if not fixtures:
         return head + f'<p class="v2-empty">{escape(empty)}</p>'
-    body = "".join(_match_rows(m, fl) for m in fixtures)
+    body = "".join(_match_rows(m, fl, match_href=match_href) for m in fixtures)
     return head + _results_table(body) + (more or "")
 
 
@@ -607,15 +624,15 @@ def _record_table(title, total, rows, fl=None, href=None) -> str:
             + _left_out(total.not_counted))
 
 
-def _match_list(title, matches, fl) -> str:
+def _match_list(title, matches, fl, match_href=None) -> str:
     """Plain result rows — no scorers, no line-ups — for a list of matches."""
     if not matches:
         return ""
-    body = "".join(_match_rows(m, fl) for m in matches)
+    body = "".join(_match_rows(m, fl, match_href=match_href) for m in matches)
     return f'<h3 class="v2-sec-title">{escape(title)}</h3>' + _results_table(body)
 
 
-def render_history(team_data, fl, flag_url="") -> str:
+def render_history(team_data, fl, flag_url="", match_href=None) -> str:
     """The record, against everyone and in everything, from matches that count."""
     matches = [r.match for r in team_data.results]
     if not matches:
@@ -635,13 +652,16 @@ def render_history(team_data, fl, flag_url="") -> str:
                       fl=fl, href=lambda k: f"vs-{vs_slug(k)}.html"),
         _record_table("By Competition", total,
                       nt.group_record(matches, lambda m: m.competition)),
-        _match_list("Biggest Wins", nt.biggest(matches, wins=True), fl),
-        _match_list("Heaviest Defeats", nt.biggest(matches, wins=False), fl),
+        _match_list("Biggest Wins", nt.biggest(matches, wins=True), fl,
+                    match_href),
+        _match_list("Heaviest Defeats", nt.biggest(matches, wins=False), fl,
+                    match_href),
         _credit(matches),
     ])
 
 
-def render_vs(team_data, fl, country, flag_url="", player_href=None) -> str:
+def render_vs(team_data, fl, country, flag_url="", player_href=None,
+              match_href=None) -> str:
     """Every meeting with one opponent country, newest first."""
     results = [r for r in team_data.results if r.match.country_key == country]
     rec = nt.record(country, [r.match for r in results])
@@ -656,7 +676,8 @@ def render_vs(team_data, fl, country, flag_url="", player_href=None) -> str:
         f'<h3 class="v2-sec-title">{fl.img_for(country, "nt-flag nt-flag-pre")}'
         f"Malawi v {escape(country)}</h3>",
         summary, also, _left_out(rec.not_counted),
-        _results(results, fl, title="Every Meeting", player_href=player_href),
+        _results(results, fl, title="Every Meeting", player_href=player_href,
+                 match_href=match_href),
         _more_link("history.html", "Head to head with everyone"),
         _credit([r.match for r in results]),
     ])
@@ -731,7 +752,8 @@ def _page(parts) -> str:
     return "\n".join(x for x in ['<div class="v2-content">', *parts, "</div>"] if x)
 
 
-def render_home(team_data, fl, flag_url="", player_href=None) -> str:
+def render_home(team_data, fl, flag_url="", player_href=None,
+                match_href=None) -> str:
     """The tournament the team is in right now — and nothing else.
 
     With a tournament on (WAFCON, qualifiers, a COSAFA), the sections below the
@@ -747,19 +769,21 @@ def render_home(team_data, fl, flag_url="", player_href=None) -> str:
             results, fl, title=f"{competition} Results",
             empty=f"No {competition} matches played yet.",
             more=_more_link("results.html", "All results"),
-            player_href=player_href)
+            player_href=player_href, match_href=match_href)
         fixture_block = _fixtures(
             fixtures, fl, title=f"{competition} Fixtures",
             empty=f"No {competition} matches left to play.",
-            more=_more_link("fixtures.html", "All fixtures"))
+            more=_more_link("fixtures.html", "All fixtures"),
+            match_href=match_href)
     else:
         result_block = _results(
             team_data.results[:HOME_FALLBACK_LIMIT], fl,
             more=_more_link("results.html", "All results"),
-            player_href=player_href)
+            player_href=player_href, match_href=match_href)
         fixture_block = _fixtures(
             team_data.fixtures[:HOME_FALLBACK_LIMIT], fl,
-            more=_more_link("fixtures.html", "All fixtures"))
+            more=_more_link("fixtures.html", "All fixtures"),
+            match_href=match_href)
 
     return _page([
         _header(team_data, flag_url),
@@ -776,7 +800,7 @@ def render_home(team_data, fl, flag_url="", player_href=None) -> str:
 
 
 def render_results(team_data, fl, flag_url="", player_href=None,
-                   year=None) -> str:
+                   year=None, match_href=None) -> str:
     """One year's results, the latest by default, with the year picker."""
     years = team_data.result_years
     year = year if year is not None else (years[0] if years else None)
@@ -785,15 +809,16 @@ def render_results(team_data, fl, flag_url="", player_href=None,
         _header(team_data, flag_url, _year_picker(years, year)),
         _results(results, fl,
                  title=f"{year} Results" if year is not None else "Results",
-                 player_href=player_href),
+                 player_href=player_href, match_href=match_href),
         _credit([r.match for r in results]),
     ])
 
 
-def render_fixtures(team_data, fl, flag_url="") -> str:
+def render_fixtures(team_data, fl, flag_url="", match_href=None) -> str:
     return _page([
         _header(team_data, flag_url),
-        _fixtures(team_data.fixtures, fl, title="All Fixtures"),
+        _fixtures(team_data.fixtures, fl, title="All Fixtures",
+                  match_href=match_href),
     ])
 
 
@@ -807,8 +832,12 @@ def render_squad(team_data, fl, ds, club_hub_ids=(), flag_url="",
 
 
 def build_page(dist, templates_dir, static_dir, team_data, ds, updated,
-               club_hub_ids=(), player_page_ids=()):
-    """Write dist/<slug>/*.html for one team in PAGES. Returns the page count."""
+               club_hub_ids=(), player_page_ids=(), match_pages=None):
+    """Write dist/<slug>/*.html for one team in PAGES. Returns the page count.
+
+    `match_pages` is the build's set of match pages (league ids and
+    nt_match_page's "nt-" keys together); a score links only into it.
+    """
     page = page_for(team_data.team.team_code)
     if page is None:
         raise ValueError(f"no national-team page for {team_data.team.team_code!r}")
@@ -824,16 +853,21 @@ def build_page(dist, templates_dir, static_dir, team_data, ds, updated,
                 if os.path.exists(os.path.join(static_dir, FLAG_FILE)) else "")
     fl = flags.Flags(static_dir, prefix="../")
     player_href = _player_href_for(player_page_ids)
+    match_href = render.match_href_for("../", match_pages)
 
     pages = {
         "index.html": render_home(team_data, fl, flag_url=flag_url,
-                                  player_href=player_href),
+                                  player_href=player_href,
+                                  match_href=match_href),
         "results.html": render_results(team_data, fl, flag_url=flag_url,
-                                       player_href=player_href),
-        "fixtures.html": render_fixtures(team_data, fl, flag_url=flag_url),
+                                       player_href=player_href,
+                                       match_href=match_href),
+        "fixtures.html": render_fixtures(team_data, fl, flag_url=flag_url,
+                                         match_href=match_href),
         "squad.html": render_squad(team_data, fl, ds, club_hub_ids,
                                    flag_url=flag_url, player_href=player_href),
-        "history.html": render_history(team_data, fl, flag_url=flag_url),
+        "history.html": render_history(team_data, fl, flag_url=flag_url,
+                                       match_href=match_href),
     }
     # The pages behind the History and Results tabs: a title of their own,
     # and the tab they belong to lit in the nav.
@@ -842,14 +876,16 @@ def build_page(dist, templates_dir, static_dir, team_data, ds, updated,
     for y in years[1:]:
         name = results_href(y, years[0])
         pages[name] = render_results(team_data, fl, flag_url=flag_url,
-                                     player_href=player_href, year=y)
+                                     player_href=player_href, year=y,
+                                     match_href=match_href)
         titles[name], tab_of[name] = f"{y} Results", "results.html"
     if years:
         titles["results.html"] = f"{years[0]} Results"
     for country in sorted({r.match.country_key for r in team_data.results}):
         name = f"vs-{vs_slug(country)}.html"
         pages[name] = render_vs(team_data, fl, country, flag_url=flag_url,
-                                player_href=player_href)
+                                player_href=player_href,
+                                match_href=match_href)
         titles[name], tab_of[name] = f"Malawi v {country}", "history.html"
     header_logo = (f'<img class="site-logo" src="{escape(flag_url)}" alt="">'
                    if flag_url else "")

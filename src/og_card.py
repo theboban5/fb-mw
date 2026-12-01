@@ -37,7 +37,7 @@ import hashlib
 import json
 import os
 
-from . import adapt, matches_page, render
+from . import adapt, flags, matches_page, nt_page, render
 
 SLUG = "og/match"
 W, H = 1200, 630
@@ -94,6 +94,37 @@ def facts(ds, m) -> dict:
         f["middle"] = "vs"
         f["status"] = m.status.capitalize()
         f["kind"] = "off"
+    else:
+        f["middle"] = adapt.clock(m.kickoff) or "vs"
+        f["status"] = ""
+        f["kind"] = "fixture"
+    return f
+
+
+def nt_facts(m) -> dict:
+    """`facts` for a national-team match (nt_match_page): the same keys, so
+    one drawing and one filename hash serve both. Home side first, by
+    `NTMatch.ours_first` — the rule every other view of these matches reads
+    by. Malawi is "Malawi" on a card, not "Malawi Scorchers": the card is
+    two countries, and the band above them says which competition."""
+    home, away = m.sides(nt_page.SIDE_NAME, m.opponent)
+    f = {
+        "home": home,
+        "away": away,
+        "competition": m.competition or "International",
+        "round": nt_page._STAGE_NAMES.get(m.stage, ""),
+        "date": matches_page.short_date_label(m.date) if m.date else "",
+    }
+    if m.played:
+        f["middle"] = "{}–{}".format(*m.sides(m.team_score, m.opponent_score))
+        note = m.score_note.strip("()")
+        bits = [note[0].upper() + note[1:]] if note else []
+        if m.status == "awarded":
+            bits.insert(0, "Awarded")
+        elif not bits:
+            bits.append("Full time")
+        f["status"] = " · ".join(bits)
+        f["kind"] = "result"
     else:
         f["middle"] = adapt.clock(m.kickoff) or "vs"
         f["status"] = ""
@@ -171,19 +202,29 @@ def _centred(draw, cx, y, text, font, fill):
               font=font, fill=fill)
 
 
-def _crest(Image, path, box):
-    """The crest scaled to fit a box×box square, or None if it cannot be read."""
+def _crest(Image, path, box, grow=False):
+    """The crest scaled to fit a box×box square, or None if it cannot be read.
+
+    `grow` is for a flag: the set is 80px wide (flags.py), and thumbnail
+    only ever shrinks, so an 80px flag would sit tiny in a 190px slot. Twice
+    its size is as far as it goes before the edges go soft.
+    """
     try:
         with Image.open(path) as im:
             im = im.convert("RGBA")
+            if grow:
+                scale = min(2.0, box / im.width, box / im.height)
+                im = im.resize((round(im.width * scale), round(im.height * scale)),
+                               Image.LANCZOS)
             im.thumbnail((box, box), Image.LANCZOS)
             return im
     except OSError:
         return None
 
 
-def draw(f, home_crest=None, away_crest=None):
-    """The card as a PIL image. Crests are file paths (PNG) or None."""
+def draw(f, home_crest=None, away_crest=None, flags_=False):
+    """The card as a PIL image. Crests are file paths (PNG) or None; with
+    `flags_` they are country flags, drawn larger than their files."""
     from PIL import Image, ImageDraw
 
     img = Image.new("RGB", (W, H), BG)
@@ -201,7 +242,7 @@ def draw(f, home_crest=None, away_crest=None):
     col_w, crest_box = 360, 190
     for cx, name, crest in ((210, f["home"], home_crest),
                             (W - 210, f["away"], away_crest)):
-        im = _crest(Image, crest, crest_box) if crest else None
+        im = _crest(Image, crest, crest_box, grow=flags_) if crest else None
         font, lines = _wrap_name(draw, name, col_w)
         line_h = font.size + 8
         if im is not None:
@@ -270,9 +311,23 @@ def filename(match_id, f, home_crest, away_crest) -> str:
     return f"{match_id}-{hashlib.sha1(key.encode()).hexdigest()[:8]}.png"
 
 
-def build_cards(dist, static_dir, ds, page_ids) -> "dict[str, tuple[str, str]]":
-    """Write a card for every match with a page; return match_id -> (absolute
+def _flag_path(static_dir):
+    """f(country name) -> its flag PNG's path on disk, or None."""
+    def path(name):
+        code = flags.code_for(name)
+        p = os.path.join(static_dir, flags.DIR, f"{code}.png") if code else ""
+        return p if p and os.path.exists(p) else None
+    return path
+
+
+def build_cards(dist, static_dir, ds, page_ids, ntd=None) -> "dict[str, tuple[str, str]]":
+    """Write a card for every match with a page; return page key -> (absolute
     URL, alt text), which is what match_page hands to social_meta.
+
+    `page_ids` is the build's one set of match pages: league match_ids, and
+    nt_match_page's "nt-" keys, which are read from `ntd` and drawn with
+    flags. Both go in one directory under one sweep, because the sweep
+    deletes every card it did not just account for.
 
     An empty dict is a working answer: every page then keeps the site card.
     A card already on disk under its hashed name is not drawn again, which is
@@ -294,20 +349,31 @@ def build_cards(dist, static_dir, ds, page_ids) -> "dict[str, tuple[str, str]]":
     out_dir = os.path.join(dist, SLUG)
     os.makedirs(out_dir, exist_ok=True)
     crest_path = _crest_path(static_dir)
+    flag_path = _flag_path(static_dir)
     cards = {}
     drawn = 0
     for mid in sorted(page_ids):
-        m = ds.matches[mid]
-        f = facts(ds, m)
-        hc = crest_path(ds.teams.get(m.home_team_id))
-        ac = crest_path(ds.teams.get(m.away_team_id))
+        if mid in ds.matches:
+            m = ds.matches[mid]
+            f = facts(ds, m)
+            hc = crest_path(ds.teams.get(m.home_team_id))
+            ac = crest_path(ds.teams.get(m.away_team_id))
+            is_flag = False
+        elif ntd is not None and mid.startswith("nt-") \
+                and mid[3:] in ntd.nt_matches:
+            m = ntd.nt_matches[mid[3:]]
+            f = nt_facts(m)
+            hc, ac = (flag_path(f["home"]), flag_path(f["away"]))
+            is_flag = True
+        else:
+            continue
         name = filename(mid, f, hc, ac)
         dst = os.path.join(out_dir, name)
         fresh = not os.path.exists(dst)
         if fresh:
             # A 256-colour palette: a third of the bytes of full colour, and
             # no visible loss — the card is flat colour, text and two crests.
-            img = draw(f, hc, ac).quantize(256, method=MEDIANCUT)
+            img = draw(f, hc, ac, flags_=is_flag).quantize(256, method=MEDIANCUT)
             img.save(dst, "PNG", optimize=True)
         cards[mid] = (f"{render.SITE_URL}/{SLUG}/{name}", alt_text(f))
         drawn += 1 if fresh else 0

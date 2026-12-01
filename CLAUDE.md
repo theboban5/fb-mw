@@ -88,6 +88,8 @@ src/hubs.py            club hubs + player profiles (cross-competition)
 src/officials.py       referee + coach pages (the officials registry, 0024)
 src/trending.py        the homepage carousel (the `trending` tab, 0030)
 src/matches_page.py    /matches/ — every match on one date, any date
+src/match_page.py      /match/<id>.html — a page per league/cup match
+src/nt_match_page.py   /match/nt-<id>.html — a page per national-team match, 2026 on
 src/home.py            the homepage shell: the day first, leagues beside it
 src/og_card.py         a link-preview PNG per match (/og/match/), cached in CI
 src/quiz.py            /quiz/ (Know Your Flames, 0067) + the banner on every page
@@ -200,6 +202,40 @@ fixture and clean up, and they never mutate a real match.
   (goals, team sheets), and plain RLS policies where it could not (media).
 
 ---
+
+## Recent work (Dec 2026)
+
+A page per national-team match, no migration — `/match/nt-<id>.html`
+(`src/nt_match_page.py`):
+
+- **The Scorchers beat Thailand 8–2 and theirs was the one line on the
+  homepage that went nowhere.** match_page.py was league-only by design, so
+  an international had no URL to send anyone.
+- **2026 on, both teams** (`FIRST_YEAR`), plus a fixture with no date yet,
+  archive rows included. Not the RSSSF years back to 1957: mostly a date and
+  a score, already on the year pages. Moving `FIRST_YEAR` is the whole of
+  extending it.
+- **One set of page ids with the league.** The keys are `NTMatch.page_key`
+  ("nt-744", because nt ids are bare integers) and build.py unions
+  `nt_match_page.page_ids` into `match_page_ids`' set, so
+  `render.match_href_for` links both and og_card draws both under one sweep
+  (`nt_facts`, flags grown 2× where crests go). Linked from the day view (the
+  whole line, as league lines), every score on /flames/ and /scorchers/
+  (`match_href` threaded like `player_href`), and every result on a player
+  profile — league rows too (`Appearance.page_key`), which closes match_page's
+  "links from player profile rows" gap.
+- **What is on it**: scoreboard (home side first, `ours_first`), both sides'
+  scorers, OUR sheet only, the group table filed under exactly this
+  competition name (so WAFCON's, filed as "2026 Women's Africa Cup of
+  Nations", reaches none of its matches), Malawi's form (never the
+  opponent's — we hold only their matches against us), head to head counted
+  `in_record`, the RSSSF credit on an archive row.
+- Not built: officials (nt_matches has the 0033 columns; `NTMatch` does not
+  parse them), the opponent's sheet.
+
+`current_groups` (same day): the national-team home page drew every group
+table the team ever had, so Yongchuan arrived under WAFCON's Group C. It now
+draws the tables named exactly as the current competition, else all of them.
 
 ## Recent work (Nov 2026)
 
