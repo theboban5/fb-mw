@@ -42,6 +42,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from src import dataset  # noqa: E402
 from src import supabase_client as sb  # noqa: E402
 
 
@@ -112,7 +113,13 @@ TEMPLATE_NOTES = """\
 //   Team option for a points deduction: "points_adjustment": -3,
 //               "adjustment_reason": "...".
 //   date and kickoff may be left out — an unscheduled fixture is legal.
-//   For a cup, set "stage" to r64|r32|r16|qf|sf|final|3p and omit matchday.
+//   For a cup, set "stage" to r64|r32|r16|qf|sf|final|3p — or po, a
+//   regional play-off before the bracket (0076) — and omit matchday.
+//   A cup result decided on penalties: "home_pens", "away_pens" (the score
+//   must be level; the shootout cannot be).
+//   Team option "group": entries."group" — a league's cluster, or the
+//   region a cup team came through ("Northern Region").
+//   Competition option "level": national | regional | district (0039).
 """
 
 
@@ -251,6 +258,7 @@ def build_plan(spec, existing):
                 "region": comp_spec.get("region", ""),
                 "governing_body": comp_spec.get("governing_body", ""),
                 "logo": comp_spec.get("logo", ""),
+                "level": comp_spec.get("level") or None,
                 "ord": len(existing["competitions"]) + 1,
             })
         have_cs = any(cs["competition_id"] == competition_id
@@ -313,12 +321,14 @@ def build_plan(spec, existing):
         team_by_name.setdefault(_norm(t["display_name"]), t["team_id"])
 
     resolved_team = {}          # name as written -> team_id
+    group_of = {}               # name as written -> entries."group"
     adjustment = {}             # team_id -> (points_adjustment, reason)
     for item in spec.get("teams", []):
         name = item.get("name")
         if not name:
             raise PlanError("every team needs a name")
         key = _norm(name)
+        group_of[key] = str(item.get("group", "")).strip()[:40]
         if item.get("points_adjustment"):
             adjustment[item.get("team_id") or key] = (
                 int(item["points_adjustment"]), item.get("adjustment_reason", ""))
@@ -392,6 +402,7 @@ def build_plan(spec, existing):
             "entry_id": entry_id, "competition_id": competition_id,
             "season_id": season_id, "team_id": team_id,
             "points_adjustment": points, "adjustment_reason": reason,
+            "group": group_of.get(name, ""),
             "status": "active",
             "ord": len(existing["entries"]) + len(plan.entries) + 1,
         })
@@ -441,10 +452,11 @@ def build_plan(spec, existing):
         matchday = item.get("matchday")
         stage = item.get("stage") or (f"md_{matchday}" if matchday else "")
         if comp_type == "cup":
-            if stage not in ("r64", "r32", "r16", "qf", "sf", "final", "3p"):
+            if stage not in dataset.CUP_STAGES:
                 raise PlanError(
                     f"{competition_id} is a cup, so each fixture needs a "
-                    f'"stage" from r64|r32|r16|qf|sf|final|3p (got {stage!r})')
+                    f'"stage" from {"|".join(sorted(dataset.CUP_STAGES))} '
+                    f"(got {stage!r})")
             matchday = None
 
         venue_id = None
@@ -467,6 +479,20 @@ def build_plan(spec, existing):
             raise PlanError(f"fixture {item.get('home')} v {item.get('away')}: "
                             f"status {status!r} with score {hg!r}-{ag!r}")
 
+        # validate.py check 7, for a single-leg tie: a shootout is a pair,
+        # has a winner, and follows a level score in a cup.
+        hp, ap = item.get("home_pens"), item.get("away_pens")
+        if hp is not None or ap is not None:
+            what = f"fixture {item.get('home')} v {item.get('away')}"
+            if comp_type != "cup":
+                raise PlanError(f"{what}: penalties only happen in a cup")
+            if hp is None or ap is None or hp == ap:
+                raise PlanError(f"{what}: pens {hp!r}-{ap!r} need both sides "
+                                f"and a winner")
+            if status != "played" or hg != ag:
+                raise PlanError(f"{what}: pens need a played, level score "
+                                f"(got {hg!r}-{ag!r})")
+
         match_id = _unique(f"{competition_id}_{label_compact}_"
                            f"{next_number:03d}", match_ids)
         match_ids.add(match_id)
@@ -477,6 +503,7 @@ def build_plan(spec, existing):
             "date": date or None, "kickoff": item.get("kickoff", ""),
             "venue_id": venue_id, "home_team_id": home, "away_team_id": away,
             "home_goals": hg, "away_goals": ag, "status": status,
+            "home_pens": hp, "away_pens": ap,
             "awarded_note": item.get("awarded_note", ""),
             "source_type": item.get("source_type", "fa"),
             "source_ref": item.get("source_ref", ""),
@@ -514,6 +541,9 @@ def describe(plan):
                 extra = f' {row["kickoff"]}' if row["kickoff"] else ""
                 score = (f' {row["home_goals"]}-{row["away_goals"]}'
                          if row.get("home_goals") is not None else " v")
+                if row.get("home_pens") is not None:
+                    score += f' ({row["home_pens"]}-{row["away_pens"]} pens)'
+
                 print(f"    {row[key]:28} {row['home_team_id']}{score} "
                       f"{row['away_team_id']}  {when}{extra}")
             elif attr == "teams":

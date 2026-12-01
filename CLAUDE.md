@@ -105,6 +105,7 @@ static/report/pre_match.js  a team sheet as a line-up board: box text, name styl
 static/report/compare.js  two teams side by side, last five: table, form, H2H
 static/report/league_stats.js  leagues against each other: metrics, ranks (Compare tab + boards)
 static/report/ideas.js  #/ideas: sorting, tag filter, quick-add, ▲▼ (0075)
+static/report/entries.js  #/entries: who a pasted team name is (0076)
 src/nt.py, nt_page.py  national teams (the nt_* tabs, /flames/ + /scorchers/)
 src/search.py          the site search index
 static/report/app.js   the reporter portal (one file, no framework)
@@ -170,7 +171,8 @@ way. It covers `static/report/results_grid.js`,
 `static/report/match_report.js`, `static/report/squad.js`,
 `static/report/stats.js`, `static/report/pre_match.js`,
 `static/report/compare.js`, `static/report/league_stats.js` and
-`static/report/ideas.js`, which import nothing but each other; the
+`static/report/ideas.js` and `static/report/entries.js`, which import
+nothing but each other; the
 moment one of them needs `document` or `supabase`, its tests stop meaning
 anything.
 
@@ -204,6 +206,42 @@ fixture and clean up, and they never mutate a real match.
 ---
 
 ## Recent work (Dec 2026)
+
+The Presidential FA Cup, migration `0076` — `/pfac/`, `#/entries`, and a
+shootout box on the match screen:
+
+- **FAM's new national knockout** (2026/27, the first): 99 teams, regional
+  play-offs 28 Nov–27 Dec for sixteen places (four from each of the
+  Northern, Central, Southern and Eastern regions), then a round of 32 with
+  the Premiership's sixteen in January, final 20 March. `MW_PFAC`, a
+  `type=cup` row, pinned first among the men's cups.
+- **The play-offs are one stage, `po`** (`dataset.PRELIM_STAGES`), because
+  FAM never numbers their rounds. Not a bracket round: the Bracket page
+  says "N of M played" and links to Matches, where they come first and are
+  filed by REGION — the team's `entries."group"`, labelling only `po`
+  matches (`render_results(group_stages=)`). `KNOCKOUT_STAGES` is unchanged
+  because nt_knockout shares it; validate check 7 reads `CUP_STAGES`.
+- **Teams arrive a graphic at a time**, so `#/entries` (admins) adds them
+  to an existing competition: paste the names, set the region once, and
+  each name is offered the teams it could be (`entries.js`: rare shared
+  words weigh most, one-letter typos count, FC is noise), a new team of a
+  club whose other teams do not fit (Nsuwadzi Queens' men), or a new club.
+  Only an exact name or alias is pre-chosen. `add_competition_teams` is
+  told what each row is and never matches a name; a NEW club whose name a
+  club already has is refused. The printed spelling is filed as a team
+  alias (0046) so #/import matches it next time.
+- **Shootouts**: `set_match_shootout`, its own save under the score on a
+  cup match with a published level score. Not on the grid. A trigger takes
+  a shootout off when a correction makes it impossible (check 7 would
+  otherwise stop every deploy). The Airtel Top 8's 1-1s can have theirs now.
+- **The first twenty matches** (ten results, ten fixtures off FAM's two
+  graphics of 1 Dec) are `data/backfill/fam/pfac-2026-27-playoffs.json`,
+  applied with `scripts/season.py`, which learned `po`, a team's `group`,
+  a fixture's `home_pens`/`away_pens` and a competition's `level`. Existing
+  teams are named by `team_id` there, because the graphics spell them their
+  own way and `season.py` reuses a team only on an exact name.
+- Not built: shootouts on the matchday grid and #/import, numbered play-off
+  rounds, the seeding, and anything from the article's prize money.
 
 A page per national-team match, no migration — `/match/nt-<id>.html`
 (`src/nt_match_page.py`):

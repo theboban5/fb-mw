@@ -1,0 +1,438 @@
+{
+ "_note": "The Presidential FA Cup's first regional play-offs, read off FAM's two graphics of 1 Dec 2026. Teams already in the database are named by team_id because the graphics spell them their own way (Michigan FC is Michigan Select, Neno Young Soccer is Neno Young Giants, 'Lunzu Soundowns' is a typo), confirmed by the admin; every other name is a new club. Applied once with scripts/season.py; later teams go through #/entries.",
+ "season_id": "MW_2026_27",
+ "competition": {
+  "competition_id": "MW_PFAC",
+  "name": "Presidential FA Cup",
+  "type": "cup",
+  "gender": "m",
+  "age_group": "senior",
+  "region": "",
+  "governing_body": "FAM",
+  "level": "national",
+  "format": "knockout",
+  "teams_count": 39
+ },
+ "venues": [
+  {
+   "name": "Matapwata Secondary Ground"
+  },
+  {
+   "name": "Lunzu Primary Ground",
+   "city": "Lunzu"
+  }
+ ],
+ "teams": [
+  {
+   "name": "Young Talent",
+   "group": "Central Region",
+   "team_id": "MW_YOUNGT_M1"
+  },
+  {
+   "name": "Peps FC",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Maganga FC",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Salima Sparrows",
+   "group": "Central Region",
+   "team_id": "MW_SALSPA_M1"
+  },
+  {
+   "name": "Mikundi FC",
+   "group": "Central Region",
+   "team_id": "MW_MIKUNDI_M1"
+  },
+  {
+   "name": "Likuni FC",
+   "group": "Central Region",
+   "team_id": "MW_LIKUNI_M1"
+  },
+  {
+   "name": "Academica de Nathenje",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Simbi FC",
+   "group": "Central Region",
+   "team_id": "MW_SIMBI_M1"
+  },
+  {
+   "name": "Lizulu FC",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Ergo FC",
+   "group": "Central Region",
+   "team_id": "MW_ERGO_M1"
+  },
+  {
+   "name": "Ntchisi Tigers",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Dwangwa United",
+   "group": "Central Region",
+   "team_id": "MW_DWANGWA_M1"
+  },
+  {
+   "name": "Soccer Saints FC",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Amazon FC",
+   "group": "Central Region",
+   "new_club": true
+  },
+  {
+   "name": "Jobela Stars",
+   "group": "Eastern Region",
+   "new_club": true
+  },
+  {
+   "name": "Masters United",
+   "group": "Eastern Region",
+   "new_club": true
+  },
+  {
+   "name": "Nsuwadzi",
+   "group": "Southern Region",
+   "club_id": "MW_NQ",
+   "team_id": "MW_NQ_M1"
+  },
+  {
+   "name": "Samzy",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "Chikuli Hot Bullets",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "PS Sporting",
+   "group": "Southern Region",
+   "team_id": "MW_PSS_M1"
+  },
+  {
+   "name": "Michigan FC",
+   "group": "Southern Region",
+   "team_id": "MW_MICH_M1"
+  },
+  {
+   "name": "Immigration FC",
+   "group": "Southern Region",
+   "team_id": "MW_IFC_M1"
+  },
+  {
+   "name": "The Boyz",
+   "group": "Southern Region",
+   "team_id": "MW_TB_M1"
+  },
+  {
+   "name": "Njanjama Stars",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "Neno Young Soccer",
+   "group": "Southern Region",
+   "team_id": "MW_NYG_M1"
+  },
+  {
+   "name": "Nsanje Medicals",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "Mazabuka All Stars",
+   "group": "Southern Region",
+   "team_id": "MW_MAS_M1"
+  },
+  {
+   "name": "Gada United",
+   "group": "Southern Region",
+   "team_id": "MW_GU_M1"
+  },
+  {
+   "name": "Nsulupi Gunners",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "Nyambadwe United",
+   "group": "Southern Region",
+   "team_id": "MW_NY_M1"
+  },
+  {
+   "name": "Lunzu Soundowns",
+   "group": "Southern Region",
+   "team_id": "MW_LUN_M1"
+  },
+  {
+   "name": "Black Lions FC",
+   "group": "Southern Region",
+   "new_club": true
+  },
+  {
+   "name": "Emazwini",
+   "group": "Northern Region",
+   "new_club": true
+  },
+  {
+   "name": "Chandamale",
+   "group": "Northern Region",
+   "new_club": true
+  },
+  {
+   "name": "Brazil Vuwa",
+   "group": "Northern Region",
+   "new_club": true
+  },
+  {
+   "name": "Blue Spot",
+   "group": "Northern Region",
+   "team_id": "MW_BS_M1"
+  },
+  {
+   "name": "Karonga Pirates",
+   "group": "Northern Region",
+   "new_club": true
+  },
+  {
+   "name": "Santos FC",
+   "group": "Northern Region",
+   "new_club": true
+  },
+  {
+   "name": "Likoma Stars",
+   "group": "Northern Region",
+   "new_club": true
+  }
+ ],
+ "fixtures": [
+  {
+   "stage": "po",
+   "date": "2026-11-28",
+   "home": "Young Talent",
+   "away": "Peps FC",
+   "status": "played",
+   "home_goals": 2,
+   "away_goals": 2,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "home_pens": 4,
+   "away_pens": 5
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-28",
+   "home": "Maganga FC",
+   "away": "Salima Sparrows",
+   "status": "played",
+   "home_goals": 1,
+   "away_goals": 2,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Mikundi FC",
+   "away": "Likuni FC",
+   "status": "played",
+   "home_goals": 1,
+   "away_goals": 2,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Academica de Nathenje",
+   "away": "Simbi FC",
+   "status": "played",
+   "home_goals": 3,
+   "away_goals": 5,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Lizulu FC",
+   "away": "Ergo FC",
+   "status": "played",
+   "home_goals": 1,
+   "away_goals": 1,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "home_pens": 5,
+   "away_pens": 6
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Ntchisi Tigers",
+   "away": "Dwangwa United",
+   "status": "played",
+   "home_goals": 3,
+   "away_goals": 0,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Soccer Saints FC",
+   "away": "Amazon FC",
+   "status": "played",
+   "home_goals": 2,
+   "away_goals": 0,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Jobela Stars",
+   "away": "Masters United",
+   "status": "played",
+   "home_goals": 0,
+   "away_goals": 4,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Nsuwadzi",
+   "away": "Samzy",
+   "status": "played",
+   "home_goals": 4,
+   "away_goals": 1,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-11-29",
+   "home": "Emazwini",
+   "away": "Chandamale",
+   "status": "played",
+   "home_goals": 0,
+   "away_goals": 3,
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-02",
+   "home": "Chikuli Hot Bullets",
+   "away": "PS Sporting",
+   "venue": "Chilomoni Stadium",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "12:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-02",
+   "home": "Michigan FC",
+   "away": "Immigration FC",
+   "venue": "Chilomoni Stadium",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-03",
+   "home": "The Boyz",
+   "away": "Njanjama Stars",
+   "venue": "Chilomoni Stadium",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-05",
+   "home": "Neno Young Soccer",
+   "away": "Nsanje Medicals",
+   "venue": "Neno Ground",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-06",
+   "home": "Mazabuka All Stars",
+   "away": "Gada United",
+   "venue": "Luchenza Ground",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-05",
+   "home": "Nsulupi Gunners",
+   "away": "Nyambadwe United",
+   "venue": "Matapwata Secondary Ground",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-05",
+   "home": "Lunzu Soundowns",
+   "away": "Black Lions FC",
+   "venue": "Lunzu Primary Ground",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-06",
+   "home": "Brazil Vuwa",
+   "away": "Blue Spot",
+   "venue": "Masamba Ground",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-06",
+   "home": "Karonga Pirates",
+   "away": "Chandamale",
+   "venue": "Chisumbu",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)"
+  },
+  {
+   "stage": "po",
+   "date": "2026-12-07",
+   "home": "Santos FC",
+   "away": "Likoma Stars",
+   "venue": "Rumphi Stadium",
+   "source_type": "fa",
+   "source_ref": "FAM Presidential FA Cup play-off graphics, 1 Dec 2026 (fam.mw/fam-unveils-k1-billion-presidential-fa-cup/)",
+   "kickoff": "15:00"
+  }
+ ]
+}

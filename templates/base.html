@@ -143,10 +143,11 @@
   function select(chip){
     var want=chip.dataset.clusterChip;
     rows.forEach(function(r){r.hidden=(want!=='' && r.dataset.cluster!==want);});
+    // A round with no cluster on any row (a cup's round of 32, after its
+    // regional play-offs) filters nothing, so its heading always stays.
     heads.forEach(function(h){
-      var tbody=h.closest('tbody');
-      var any=[].slice.call(tbody.querySelectorAll('[data-cluster]')).some(function(r){return !r.hidden;});
-      h.hidden=!any;
+      var own=[].slice.call(h.closest('tbody').querySelectorAll('[data-cluster]'));
+      h.hidden=own.length>0 && !own.some(function(r){return !r.hidden;});
     });
     chips.forEach(function(c){
       var on=(c===chip);

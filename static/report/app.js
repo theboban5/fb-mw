@@ -13,6 +13,7 @@
  *   #/import      read those results off a screenshot, post or pasted text
  *   #/add         add a whole fixture list to a competition you cover
  *   #/league/new  create a competition and its teams (administrators only)
+ *   #/entries     add teams to one as it goes — a cup's play-offs (admins)
  *   #/squad       one team's squad and staff for the season (from #/teams)
  *   #/ideas       the ideas board: what to do to the site next (admins only)
  *   #/account     who am I, change password, sign out
@@ -61,6 +62,9 @@ import * as lp from "./lineup_paste.js";
 // #/ideas' sorting, filtering and quick-add rules (0075), tested in
 // tests/js/test_ideas.mjs.
 import * as ix from "./ideas.js";
+// Who a pasted team name is when a competition gains teams (0076), tested in
+// tests/js/test_entries.mjs.
+import * as en from "./entries.js";
 
 const view = document.querySelector("[data-view]");
 const flashEl = document.querySelector("[data-flash]");
@@ -338,7 +342,8 @@ function competitionNames() {
 
 const MATCH_FIELDS =
   "match_id,public_id,competition_id,season_id,date,kickoff,status,stage," +
-  "matchday,home_goals,away_goals,home_team_id,away_team_id,source_ref," +
+  "matchday,home_goals,away_goals,home_pens,away_pens,home_team_id," +
+  "away_team_id,source_ref," +
   "home:teams!matches_home_team_id_fkey(display_name)," +
   "away:teams!matches_away_team_id_fkey(display_name)," +
   "venue:venues(name)";
@@ -531,7 +536,7 @@ function readFilters(params) {
     date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "",
     // A stage value: md_<n> on a league, a knockout round on a cup. Anything
     // else came from a hand-edited URL and is ignored rather than queried.
-    md: /^(md_\d{1,3}|r64|r32|r16|qf|sf|final|3p)$/.test(md) ? md : "",
+    md: /^(md_\d{1,3}|po|r64|r32|r16|qf|sf|final|3p)$/.test(md) ? md : "",
     // A team_id (MW_BULL_M1). Interpolated into a PostgREST or() filter by
     // loadHome, so anything that is not the shape of an id is dropped here.
     team: /^[A-Za-z0-9_-]{1,64}$/.test(team) ? team : "",
@@ -1152,6 +1157,7 @@ async function renderHome(params) {
     <div class="rp-actions">
       ${canAdd ? '<a class="rp-btn is-ghost" href="#/add">＋ Add fixtures</a>' : ""}
       ${context.isAdmin ? '<a class="rp-btn is-ghost" href="#/league/new">＋ New league</a>' : ""}
+      ${context.isAdmin ? '<a class="rp-btn is-ghost" href="#/entries">＋ Add teams</a>' : ""}
       <a class="rp-btn is-ghost" href="#/players">Players</a>
       <a class="rp-btn is-ghost" href="#/stats">Stats</a>
       ${canAdd ? '<a class="rp-btn is-ghost" href="#/teams">Teams</a>' : ""}
@@ -1324,6 +1330,9 @@ function firstName() {
 // not the boundary.
 
 const CUP_ROUNDS = [
+  // Before the bracket (0076): the Presidential FA Cup's regional play-offs,
+  // one stage because FAM never numbers their rounds.
+  { value: "po", label: "Regional play-off" },
   { value: "r64", label: "Round of 64" },
   { value: "r32", label: "Round of 32" },
   { value: "r16", label: "Round of 16" },
@@ -5234,11 +5243,14 @@ function drawMatch(match, names, state) {
       <button class="rp-btn is-quiet" type="button" data-delete-fixture>Delete fixture</button>
     `, state.open?.delete) : ""}
 
+    ${shootoutSection(match, homeName, awayName, state)}
+
     <div data-detail></div>
   `);
 
   drawDetail(match, state);
   wireReschedule(match, names, state);
+  wireShootout(match, names, state);
   wireDeleteFixture(match, state);
 
   const valueEls = {
@@ -5576,6 +5588,90 @@ function wireReschedule(match, names, state) {
     // Only a published result is live on the site; moving an unplayed fixture
     // still changes the fixture list, so both are worth a rebuild.
     requestRebuild();
+  });
+}
+
+
+/** A cup tie's penalty shootout (0076), under the score it decided.
+ *
+ *  Offered only on a PUBLISHED level score, or where one is already saved:
+ *  set_match_shootout refuses anything else (validate.py check 7), and a
+ *  box that can only fail is worse than no box. The one case that hides is
+ *  a second leg won on the night but level on aggregate — the server takes
+ *  it, but no cup here plays two legs this season. Its own save, like the
+ *  date: a shootout is two in a hundred results and never part of Publish. */
+function shootoutSection(match, homeName, awayName, state) {
+  if (!CUP_ROUNDS.some((r) => r.value === match.stage)) return "";
+  const saved = match.home_pens != null;
+  const level = match.status === "played" && match.home_goals != null
+    && match.home_goals === match.away_goals;
+  if (!saved && !level) return "";
+  const box = (side, name, value) => `
+    <label class="rp-label" for="so-${side}">${esc(name)}</label>
+    <input class="rp-input" id="so-${side}" type="number" min="0" max="99"
+           step="1" inputmode="numeric" data-so-${side}
+           value="${esc(value ?? "")}">`;
+  return section("shootout", "Penalty shootout",
+    saved ? `${match.home_pens}–${match.away_pens}` : 0, `
+      <p class="rp-hint" style="margin-top:0">Level after full time and went to
+        penalties? Enter the shootout score here — kicks scored, not taken. It
+        decides who goes through; it is not part of the ${esc(match.home_goals)}–${esc(match.away_goals)}.</p>
+      ${box("home", homeName, match.home_pens)}
+      ${box("away", awayName, match.away_pens)}
+      <button class="rp-btn is-ghost" type="button" data-so-save>Save shootout</button>
+      ${saved ? `<button class="rp-btn is-quiet" type="button" data-so-clear>No shootout — remove it</button>` : ""}
+    `, state.open?.shootout);
+}
+
+function wireShootout(match, names, state) {
+  const homeEl = view.querySelector("[data-so-home]");
+  const awayEl = view.querySelector("[data-so-away]");
+  const save = view.querySelector("[data-so-save]");
+  const clear = view.querySelector("[data-so-clear]");
+  if (!homeEl || !save) return;
+  let busy = false;
+
+  async function send(home, away, btn, label) {
+    if (busy) return;                          // rule 2: never submit twice
+    busy = true;
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    const { data, error } = await supabase.rpc("set_match_shootout", {
+      p_match_id: match.match_id, p_home_pens: home, p_away_pens: away,
+    });
+    busy = false;
+    btn.disabled = false;
+    btn.textContent = label;
+    if (error) {
+      // The boxes are untouched, so nothing typed is lost.
+      flash(humanError(error), "error");
+      return;
+    }
+    Object.assign(match, (data || [])[0] || { home_pens: home, away_pens: away });
+    flash(home == null ? "Shootout removed."
+      : `Saved: ${home}–${away} on penalties.`, "ok");
+    drawMatch(match, names, state);
+    requestRebuild();
+  }
+
+  save.addEventListener("click", () => {
+    clearFlash();
+    const read = (el) => (el.value.trim() === "" ? NaN : Number(el.value));
+    const home = read(homeEl);
+    const away = read(awayEl);
+    if (![home, away].every((n) => Number.isInteger(n) && n >= 0 && n <= 99)) {
+      flash("Enter both sides of the shootout, as whole numbers.", "error");
+      return;
+    }
+    if (home === away) {
+      flash("A shootout has a winner — check the two numbers.", "error");
+      return;
+    }
+    send(home, away, save, "Save shootout");
+  });
+  clear?.addEventListener("click", () => {
+    clearFlash();
+    send(null, null, clear, "No shootout — remove it");
   });
 }
 
@@ -7998,6 +8094,352 @@ function wireMergePicker(wrap, loserId, loserName, redraw) {
     flash(`Merged ${loserName} into ${winnerName}.`, "ok");
     redraw();
   });
+}
+
+
+// ── Adding teams to a competition ────────────────────────────────────────────
+// #/entries (0076), admins only. create_league enters a competition's teams
+// once, from one pasted list, and reuses a club only on an exact name. The
+// Presidential FA Cup gains teams a graphic at a time all season — the
+// Premiership's sixteen on 29 December — and its graphics spell clubs their
+// own way, so this screen asks, for every printed name, WHICH team it is:
+// one already in the database, a new team of a club that is (Nsuwadzi
+// Queens' men), or a new club. entries.js ranks the candidates; only an
+// exact name is chosen without a tap.
+//
+// The region goes on entries."group" — a cup files its regional play-offs
+// under it — and is shared by the whole paste, because a graphic is one
+// region's.
+
+function allTeamsForEntries() {
+  return once("entryTeams", async () => {
+    const [teams, aliases] = await Promise.all([
+      supabase.from("teams")
+        .select("team_id,display_name,club_id,gender,age_group,club:clubs(name)")
+        .limit(5000),
+      supabase.from("aliases").select("entity_id,alias_text")
+        .eq("entity_type", "team").limit(5000),
+    ]);
+    if (teams.error) throw teams.error;
+    const byTeam = {};
+    (aliases.data || []).forEach((a) => {
+      (byTeam[a.entity_id] = byTeam[a.entity_id] || []).push(a.alias_text);
+    });
+    return (teams.data || []).map((t) => ({
+      team_id: t.team_id, display_name: t.display_name || t.team_id,
+      club_id: t.club_id, club_name: t.club?.name || "",
+      gender: t.gender, age_group: t.age_group,
+      aliases: byTeam[t.team_id] || [],
+    }));
+  });
+}
+
+async function renderEntries(params) {
+  if (!context.isAdmin) {
+    h(`<a class="rp-btn is-quiet" href="#/">&larr; My matches</a>
+       <p class="rp-empty">Only an administrator can add teams to a competition.</p>`);
+    return;
+  }
+  h('<div class="rp-loading"><span class="rp-spinner"></span><p>Loading…</p></div>');
+
+  let competitions, season, comps;
+  try {
+    [competitions, season, comps] = await Promise.all([
+      entryCompetitions(), activeSeason(),
+      supabase.from("competitions").select("competition_id,gender,age_group"),
+    ]);
+    if (comps.error) throw comps.error;
+  } catch (error) {
+    h('<p class="rp-empty">Could not load the competitions.</p>'
+      + '<a class="rp-btn is-ghost" href="#/">Back to my matches</a>');
+    flash(humanError(error), "error");
+    return;
+  }
+  if (!season) {
+    h(`<a class="rp-btn is-quiet" href="#/">&larr; My matches</a>
+       <p class="rp-empty">No season is marked active.</p>`);
+    return;
+  }
+  const shape = Object.fromEntries((comps.data || []).map((c) => [c.competition_id, c]));
+
+  const wanted = params?.get("comp");
+  const state = {
+    comp: (competitions.find((c) => c.competition_id === wanted)
+           || competitions.find((c) => c.type === "cup") || competitions[0])
+          ?.competition_id || "",
+    entered: null,          // [{team_id, group, name}] for comp + season
+    group: "",
+    text: "",
+    rows: [],               // [{name, choices, pick, newName}]
+    busy: false,
+  };
+
+  async function loadEntered() {
+    state.entered = null;
+    draw();
+    const { data, error } = await supabase.from("entries")
+      .select("team_id,group,team:teams(display_name)")
+      .eq("competition_id", state.comp).eq("season_id", season.season_id)
+      .limit(1000);
+    if (error) { flash(humanError(error), "error"); state.entered = []; }
+    else {
+      state.entered = (data || []).map((e) => ({
+        team_id: e.team_id, group: (e.group || "").trim(),
+        name: e.team?.display_name || e.team_id,
+      }));
+    }
+    draw();
+  }
+
+  function syncFromDom() {
+    const g = view.querySelector("[data-en-group]");
+    if (g) state.group = g.value;
+    const t = view.querySelector("[data-en-text]");
+    if (t) state.text = t.value;
+  }
+
+  const groupsNow = () => [...new Set((state.entered || [])
+    .map((e) => e.group).filter(Boolean))].sort();
+  const isEntered = (teamId) => (state.entered || []).some((e) => e.team_id === teamId);
+  const chosen = (r) => r.choices[r.pick] || null;
+
+  function rowHtml(r, i) {
+    const pick = chosen(r);
+    const tone = pick ? (pick.kind === "team" ? " is-good" : " is-new") : " is-warn";
+    const ask = r.choices.length > 1
+      ? "Is it one of these? Nothing is chosen unless the name is exact."
+      : "Nobody of a similar name — a new club.";
+    const chip = (c, k) => {
+      const what = c.kind === "team"
+        ? `${esc(c.label)}${c.club_name && c.club_name !== c.label
+            ? `<em>${esc(c.club_name)}</em>` : ""}${isEntered(c.team_id)
+            ? "<em>already in — sets its region</em>" : ""}`
+        : c.kind === "club"
+          ? `＋ New team of ${esc(c.label)} <em>same club, this competition's side</em>`
+          : "＋ New club <em>a club the site has never had</em>";
+      return `<button type="button" class="rp-squad-chip${r.pick === k ? " is-on" : ""}${
+        c.kind === "team" ? "" : " is-new"}" data-en-pick="${k}" data-en-i="${i}"
+        aria-pressed="${r.pick === k}">${what}</button>`;
+    };
+    const named = pick && pick.kind !== "team";
+    return `
+      <li class="rp-stage-row rp-review-row${tone}">
+        <div class="rp-review-printed"><span>${esc(r.name)}</span>
+          <button type="button" class="rp-chip" data-en-drop="${i}"
+                  aria-label="Leave ${esc(r.name)} out">&times;</button></div>
+        ${r.message ? `<p class="rp-review-who"><em class="is-warn">${esc(r.message)}</em></p>` : ""}
+        ${pick && pick.kind === "team" && !r.open ? `
+          <p class="rp-review-who"><em class="is-good">&rarr; ${esc(pick.label)}</em>
+            <button type="button" class="rp-chip" data-en-open="${i}">Change</button></p>` : `
+          <p class="rp-review-who"><em class="${pick ? "" : "is-warn"}">${esc(ask)}</em></p>
+          <div class="rp-squad-chips is-samename">${r.choices.map(chip).join("")}</div>
+          ${named ? `
+            <input class="rp-input" data-en-name="${i}" value="${esc(r.newName)}"
+                   maxlength="80" autocomplete="off" autocapitalize="words"
+                   aria-label="Name for the new ${pick.kind === "club" ? "team" : "club"}">
+            <p class="rp-hint">The name it will have everywhere on the site. Fix a
+              graphic's spelling here.</p>` : ""}`}
+      </li>`;
+  }
+
+  function draw() {
+    const entered = state.entered;
+    const byGroup = {};
+    (entered || []).forEach((e) => { byGroup[e.group || ""] = (byGroup[e.group || ""] || 0) + 1; });
+    const ready = state.rows.filter((r) => chosen(r)).length;
+    const waiting = state.rows.length - ready;
+
+    h(`
+      <a class="rp-btn is-quiet" href="#/">&larr; My matches</a>
+      <h1 class="rp-login-head">Add teams</h1>
+      <p class="rp-hint">For a competition that gains teams as it goes — the
+        Presidential FA Cup's play-offs a graphic at a time. Paste the names as
+        printed; you choose who each one is.</p>
+
+      <label class="rp-label" for="en-comp">Competition</label>
+      <select class="rp-input" id="en-comp" data-en-comp>
+        ${competitions.map((c) => `<option value="${esc(c.competition_id)}"${
+          c.competition_id === state.comp ? " selected" : ""}>${esc(c.label)}</option>`).join("")}
+      </select>
+      <p class="rp-hint">${entered == null ? "Loading who is in it…"
+        : entered.length
+          ? `${entered.length} team${entered.length === 1 ? "" : "s"} in ${esc(season.label)}: ${
+              Object.entries(byGroup).sort().map(([g, n]) =>
+                `${esc(g || "no region")} ${n}`).join(" · ")}`
+          : `No teams in ${esc(season.label)} yet.`}</p>
+
+      <label class="rp-label" for="en-group">Region (or group)</label>
+      <input class="rp-input" id="en-group" data-en-group list="en-groups"
+             maxlength="40" value="${esc(state.group)}"
+             placeholder="Northern Region" autocapitalize="words">
+      <datalist id="en-groups">${groupsNow().map((g) =>
+        `<option value="${esc(g)}"></option>`).join("")}</datalist>
+      <p class="rp-hint">Every name below goes under it. Pick one already there
+        so one region is not spelled two ways. Leave it blank for teams with no
+        region — the Premiership clubs in a cup.</p>
+
+      <label class="rp-label" for="en-text">Team names, one a line</label>
+      <textarea class="rp-input" id="en-text" data-en-text rows="6"
+                placeholder="Chandamale&#10;Karonga Pirates">${esc(state.text)}</textarea>
+      <button class="rp-btn is-ghost" type="button" data-en-check>Check these names</button>
+
+      ${state.rows.length ? `
+        <div class="rp-review">
+          <h3 class="rp-sheet-group">Who is each one? <span>${state.rows.length}</span></h3>
+          <ul class="rp-stage-list">${state.rows.map(rowHtml).join("")}</ul>
+        </div>
+        <div class="rp-publish">
+          <button class="rp-btn" type="button" data-en-save${
+            state.busy || !ready ? " disabled" : ""}>${state.busy ? "Adding…"
+            : `Add ${ready} team${ready === 1 ? "" : "s"}${
+                state.group.trim() ? ` to ${esc(state.group.trim())}` : ""}`}</button>
+          <p class="rp-publish-note">${waiting
+            ? `${waiting} still to choose — they stay here and are not added.`
+            : "Nothing is published until a match is: a team with no match is on no page."}</p>
+        </div>` : ""}
+    `);
+    wire();
+  }
+
+  function wire() {
+    view.querySelector("[data-en-comp]").addEventListener("change", (ev) => {
+      syncFromDom();
+      state.comp = ev.target.value;
+      loadEntered();
+    });
+    // Text boxes keep state on every keystroke and never redraw: a redraw on
+    // blur throws away the tap that caused it (the team-sheet lesson).
+    view.querySelector("[data-en-group]").addEventListener("input", (ev) => {
+      state.group = ev.target.value;
+      const btn = view.querySelector("[data-en-save]");
+      if (btn && !state.busy) {
+        const ready = state.rows.filter((r) => chosen(r)).length;
+        btn.textContent = `Add ${ready} team${ready === 1 ? "" : "s"}${
+          state.group.trim() ? ` to ${state.group.trim()}` : ""}`;
+      }
+    });
+    view.querySelector("[data-en-text]").addEventListener("input", (ev) => {
+      state.text = ev.target.value;
+    });
+    view.querySelectorAll("[data-en-name]").forEach((el) => {
+      el.addEventListener("input", () => {
+        state.rows[Number(el.dataset.enName)].newName = el.value;
+      });
+    });
+    view.querySelector("[data-en-check]").addEventListener("click", check);
+    view.querySelectorAll("[data-en-pick]").forEach((el) => {
+      el.addEventListener("click", () => {
+        syncFromDom();
+        const r = state.rows[Number(el.dataset.enI)];
+        const k = Number(el.dataset.enPick);
+        r.pick = r.pick === k ? null : k;
+        r.open = false;
+        r.message = "";
+        draw();
+      });
+    });
+    view.querySelectorAll("[data-en-open]").forEach((el) => {
+      el.addEventListener("click", () => {
+        syncFromDom();
+        state.rows[Number(el.dataset.enOpen)].open = true;
+        draw();
+      });
+    });
+    view.querySelectorAll("[data-en-drop]").forEach((el) => {
+      el.addEventListener("click", () => {
+        syncFromDom();
+        state.rows.splice(Number(el.dataset.enDrop), 1);
+        draw();
+      });
+    });
+    view.querySelector("[data-en-save]")?.addEventListener("click", save);
+  }
+
+  async function check() {
+    syncFromDom();
+    clearFlash();
+    const names = [...new Set(state.text.split("\n").map((l) => l.trim())
+      .filter(Boolean))];
+    if (!names.length) { flash("Paste at least one team name.", "warn"); return; }
+    let teams;
+    try {
+      teams = await allTeamsForEntries();
+    } catch (error) {
+      flash(humanError(error), "error");
+      return;
+    }
+    const want = shape[state.comp] || {};
+    const have = new Set(state.rows.map((r) => r.name.toLowerCase()));
+    names.filter((n) => !have.has(n.toLowerCase())).forEach((name) => {
+      const choices = en.choicesFor(name, en.teamCandidates(name, teams, want));
+      const def = en.defaultChoice(choices);
+      state.rows.push({ name, choices, pick: def ? choices.indexOf(def) : null,
+                        newName: name, open: false, message: "" });
+    });
+    // The paste has become rows; it stays in the box only until they exist.
+    state.text = "";
+    draw();
+  }
+
+  async function save() {
+    if (state.busy) return;                    // rule 2: never submit twice
+    syncFromDom();
+    clearFlash();
+    const group = state.group.trim();
+    const sending = state.rows.map((r, i) => ({ r, i,
+      row: en.payloadRow(chosen(r), r.newName, group) })).filter((x) => x.row);
+    if (!sending.length) return;
+
+    state.busy = true;
+    draw();
+    const { data, error } = await supabase.rpc("add_competition_teams", {
+      p_competition_id: state.comp,
+      p_rows: sending.map((x) => x.row),
+      p_season_id: season.season_id,
+    });
+    state.busy = false;
+
+    if (error) {
+      // Rule 1: every row and every choice is still here.
+      flash(humanError(error), "error");
+      draw();
+      return;
+    }
+
+    const teams = await allTeamsForEntries().catch(() => []);
+    const done = new Set();
+    const added = [];
+    (data || []).forEach((answer) => {
+      const sent = sending[answer.idx - 1];
+      if (!sent) return;
+      if (!answer.ok) { sent.r.message = answer.message; return; }
+      done.add(sent.i);
+      added.push(answer.display_name);
+      // The graphic's spelling, filed on the team it turned out to be, so
+      // the next graphic matches on #/import too (0046). Fire and forget:
+      // a refused alias (another team answers to it) costs nothing here.
+      const pick = chosen(sent.r);
+      const team = teams.find((t) => t.team_id === answer.team_id);
+      if (pick?.kind === "team" && en.aliasWorthFiling(sent.r.name, team)) {
+        supabase.rpc("add_team_alias", {
+          p_team_id: answer.team_id, p_alias_text: sent.r.name,
+        }).then(() => {}, () => {});
+      }
+    });
+    state.rows = state.rows.filter((_r, i) => !done.has(i));
+    // A new club is a new team: the next check must be able to offer it.
+    if ((data || []).some((a) => a.ok && (a.created === "club" || a.created === "team"))) {
+      delete referenceCache.entryTeams;
+    }
+    flash(added.length
+      ? `Added ${added.length}: ${added.join(", ")}.`
+        + (state.rows.length ? ` ${state.rows.length} still here.` : "")
+      : "Nothing was added — see the rows below.",
+      added.length ? "ok" : "error", 6000);
+    loadEntered();
+  }
+
+  await loadEntered();
 }
 
 
@@ -18441,6 +18883,7 @@ async function route() {
   if (path === "/import") return renderImport(params);
   if (path === "/add") return renderAddFixture(params);
   if (path === "/league/new") return renderNewLeague();
+  if (path === "/entries") return renderEntries(params);
   if (path === "/account") return renderAccount();
   if (path === "/players") return renderPlayers(params);
   if (path === "/stats") return renderStats(params);

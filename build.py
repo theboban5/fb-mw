@@ -165,7 +165,14 @@ def _build_league(ds, cs, dist_root, updated, player_pages=frozenset(),
                          for md, s in league.stage_of_matchday.items()},
             "bracket_rounds": adapt.cup_rounds(league.matches),
             "stage_labels": adapt.STAGE_LABELS,
+            # entries."group" on a cup is the region a team came through
+            # (the Presidential FA Cup's play-offs), filed on those matches.
+            "cup_groups": league.groups,
+            "group_stages": dataset.PRELIM_STAGES,
         }
+        prelim = [m for m in league.matches if m.stage in dataset.PRELIM_STAGES]
+        if prelim:
+            cup_kwargs["prelim"] = (sum(1 for m in prelim if m.played), len(prelim))
     else:
         table_kwargs = {
             "points_win": league.points_win,

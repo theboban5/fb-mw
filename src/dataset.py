@@ -278,6 +278,14 @@ TRENDING_STATUSES = frozenset({"draft", "live", "archived"})
 # Two-legged ties carry no leg column: a reversed fixture between the same
 # two teams within one stage IS the second leg (see adapt.TieView).
 KNOCKOUT_STAGES = frozenset({"r64", "r32", "r16", "qf", "sf", "final", "3p"})
+# Rounds a cup plays BEFORE its bracket (0076). The Presidential FA Cup opens
+# with regional play-offs that FAM never numbers — Chandamale played on 29 Nov
+# and again on 6 Dec, both just "Northern Region play-offs" — so they are one
+# stage, `po`, and a guessed "round 2" is never stored. Kept apart from
+# KNOCKOUT_STAGES because that set is also nt_knockout's vocabulary (nt.py),
+# and a national-team bracket has no play-off stage.
+PRELIM_STAGES = frozenset({"po"})
+CUP_STAGES = KNOCKOUT_STAGES | PRELIM_STAGES
 # "" = ordinary goal with no recorded type; the sheet leaves the cell blank.
 GOAL_TYPES = frozenset({"", "open_play", "penalty", "free_kick", "header", "own_goal"})
 GENDERS = frozenset({"m", "w"})

@@ -318,5 +318,58 @@ class ValidatorCupTest(unittest.TestCase):
         self.assertEqual(errs, [])
 
 
+class PlayOffStageTest(unittest.TestCase):
+    """The Presidential FA Cup's regional play-offs (0076): one stage, `po`,
+    before the bracket, filed by region on the Matches tab only."""
+
+    def test_play_off_passes_the_validator(self):
+        ds = cup_dataset([
+            "P1,CUP,S1,po,,2026-11-29,,T1,T2,2,2,played,fa,confirmed,,4,5"])
+        self.assertEqual(validate.check_cup_rules(ds), [])
+
+    def test_play_off_is_not_a_national_team_stage(self):
+        # KNOCKOUT_STAGES is also nt_knockout's vocabulary.
+        self.assertNotIn("po", dataset.KNOCKOUT_STAGES)
+        self.assertIn("po", dataset.CUP_STAGES)
+
+    def test_play_offs_come_first_in_the_matches_tab(self):
+        ds = cup_dataset([
+            "R1,CUP,S1,r32,,2027-01-10,,T1,T2,,,scheduled,fa,confirmed,,,",
+            "P1,CUP,S1,po,,2026-11-29,,T2,T1,1,0,played,fa,confirmed,,,",
+        ])
+        league = adapt.league_data(ds, "CUP", "S1")
+        md_of = {m.stage: m.matchday for m in league.matches}
+        self.assertEqual(md_of, {"po": 1, "r32": 2})
+
+    def test_play_offs_are_not_a_bracket_round(self):
+        po = MatchView(2, 1, "2026-11-29", "AAA", "BBB", 1, 0,
+                       status="played", stage="po")
+        self.assertEqual(adapt.cup_rounds([po]), [])
+        r32 = MatchView(3, 2, "2027-01-10", "AAA", "CCC", None, None,
+                        status="scheduled", stage="r32")
+        self.assertEqual([s for s, _ in adapt.cup_rounds([po, r32])],
+                         ["r32", "final"])
+
+    def test_region_labels_only_the_play_offs(self):
+        from src import render
+        teams = {c: adapt.TeamView(c, c) for c in ("AAA", "BBB", "CCC")}
+        po = MatchView(2, 1, "2026-11-29", "AAA", "BBB", 1, 0,
+                       status="played", stage="po", match_id="P1")
+        r32 = MatchView(3, 2, "2027-01-10", "AAA", "CCC", None, None,
+                        status="scheduled", stage="r32", match_id="R1")
+        html = render.render_results(
+            [po, r32], teams, groups={"AAA": "Northern Region",
+                                      "BBB": "Northern Region"},
+            group_stages=dataset.PRELIM_STAGES, compact=True)
+        self.assertEqual(html.count('data-cluster="Northern Region"'), 2)  # meta + row
+        self.assertIn('data-cluster-chip="Northern Region"', html)
+
+    def test_bracket_points_at_the_play_offs(self):
+        from src import render
+        html = render.render_bracket([], {}, prelim=(10, 20))
+        self.assertIn("10 of 20", html)
+        self.assertNotIn("No matches have been scheduled", html)
+
+
 if __name__ == "__main__":
     unittest.main()

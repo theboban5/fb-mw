@@ -918,7 +918,7 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
                    goals_by_match=None, compact=False, club_hrefs=None,
                    md_labels=None, md_chips=None, lineups_by_match=None,
                    player_pages=None, official_pages=None, groups=None,
-                   match_pages=None, seasons_html=""):
+                   match_pages=None, seasons_html="", group_stages=None):
     # `md_labels`/`md_chips` (cup pages) override the round header and the
     # pager chip text per matchday — "SEMI-FINALS"/"SF" instead of
     # "MATCHDAY 1"/"1". Leagues never pass them.
@@ -933,6 +933,10 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
     # match already sits under a MATCHDAY heading, and a cluster is a second,
     # independent cut across the same fixture list, so it renders as a label
     # on each row plus its own chip filter rather than a second nested table.
+    # `group_stages`, when given, limits that label to matches in those
+    # stages: a cup's team is filed under its region for the regional
+    # play-offs, and a round-of-32 tie is not "Northern Region" because one
+    # side came through the north.
     crest = crest or (lambda code: None)
     club_hrefs = club_hrefs or {}
     lineups_by_match = lineups_by_match or {}
@@ -941,6 +945,8 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
     match_href = match_href_for("../", match_pages)
 
     def cluster_of(m):
+        if group_stages is not None and m.stage not in group_stages:
+            return ""
         return groups.get(m.home_code) or groups.get(m.away_code, "")
     # Group every match by matchday — played results and not-yet-played fixtures
     # alike. A row with blank goals is a fixture (Match.played is False): it shows
@@ -1005,8 +1011,9 @@ def render_results(matches, teams, season="", league_name="", crest=None, league
                   'aria-label="Later matchday">&rsaquo;</button>')
         v2.append("</div>")  # /v2-md-pager
         if has_groups:
-            grp_labels = sorted({g for g in groups.values() if g},
-                                key=standings.group_key)
+            labelled = ({g for g in groups.values() if g} if group_stages is None
+                        else {cluster_of(m) for m in matches} - {""})
+            grp_labels = sorted(labelled, key=standings.group_key)
             chip_text = _group_chips(grp_labels)
             v2.append('<div class="v2-cluster-pager" data-cluster-pager hidden>')
             v2.append('<div class="v2-md-strip" data-cluster-strip>')
@@ -1289,8 +1296,12 @@ def _bracket_placeholder():
 
 
 def render_bracket(rounds, teams, stage_labels=None, season="", league_name="",
-                   league_logo="", crest=None, club_hrefs=None):
+                   league_logo="", crest=None, club_hrefs=None, prelim=None):
     """The knockout bracket: one block per round, earliest round first.
+
+    `prelim`, when given, is (played, total) for the rounds before the
+    bracket (dataset.PRELIM_STAGES), which cup_rounds leaves out: one line
+    sending the reader to the Matches tab, where they are filed by region.
 
     Plain HTML/CSS, no JS: rounds stack vertically on phones and sit
     side-by-side from 560px up. `rounds` comes from adapt.cup_rounds; an
@@ -1322,12 +1333,18 @@ def render_bracket(rounds, teams, stage_labels=None, season="", league_name="",
         "</div>",  # /v2-mini-banner
         '<div class="v2-br-outer">',
     ]
+    if prelim:
+        played, total = prelim
+        v2.append(
+            f'<p class="v2-br-prelim">Regional play-offs: {played} of {total} '
+            f'played. <a href="results.html">Results and fixtures by region '
+            f'&rarr;</a></p>')
     if cols:
         v2.append(f'<div class="v2-bracket">{"".join(cols)}</div>')
         legend = _unconfirmed_legend(all_matches)
         if legend:
             v2.append(legend)
-    else:
+    elif not prelim:
         v2.append('<p class="v2-empty">No matches have been scheduled yet.</p>')
     v2 += ["</div>", "</div>"]  # /v2-br-outer /v2-content
     return "\n".join(v2)
@@ -1691,7 +1708,8 @@ def build_site(dist, templates_dir, static_dir, league_name, updated, rows, matc
                kind="league", md_labels=None, md_chips=None,
                bracket_rounds=None, stage_labels=None, lineups_by_match=None,
                player_pages=None, official_pages=None, match_pages=None,
-               season_links=None, overview=True, credit="", hub_ids=None):
+               season_links=None, overview=True, credit="", hub_ids=None,
+               cup_groups=None, group_stages=None, prelim=None):
     # `season_links` feeds the season picker (season_nav). `overview=False`
     # drops the Season Overview tab, whose chart is a position per MATCHDAY —
     # an archive season has none, and a chart of invented rounds is worse
@@ -1716,6 +1734,12 @@ def build_site(dist, templates_dir, static_dir, league_name, updated, rows, matc
     # code -> cluster, the same map render_standings reads off `rows` —
     # empty for every competition but the NRFA Division Two League.
     groups = {s.code: s.group for s in rows if s.group}
+    # A cup has no rows. `cup_groups` is its entries' groups — the
+    # Presidential FA Cup's play-off regions — and they label only the
+    # matches in `group_stages`. `prelim` is what the bracket says while
+    # those are the only matches there are.
+    if kind == "cup" and cup_groups:
+        groups = dict(cup_groups)
 
     results_page = ("Matches", render_results(
         matches, teams, season=season, league_name=league_name,
@@ -1731,6 +1755,7 @@ def build_site(dist, templates_dir, static_dir, league_name, updated, rows, matc
         official_pages=official_pages, groups=groups,
         match_pages=match_pages,
         seasons_html=season_nav(season_links, "results.html"),
+        group_stages=group_stages,
     ))
 
     if kind == "cup":
@@ -1738,7 +1763,7 @@ def build_site(dist, templates_dir, static_dir, league_name, updated, rows, matc
             "index.html": ("Bracket", render_bracket(
                 bracket_rounds or [], teams, stage_labels=stage_labels,
                 season=season, league_name=league_name, league_logo=league_logo,
-                crest=crest, club_hrefs=club_hrefs,
+                crest=crest, club_hrefs=club_hrefs, prelim=prelim,
             )),
             "results.html": results_page,
         }

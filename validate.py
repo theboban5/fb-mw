@@ -256,7 +256,8 @@ def check_cup_rules(ds):
     level. Shootout kicks are not goals rows (check 5 would reject them as
     exceeding the score), so pens live only in these columns.
     extra_time/pens are meaningless outside a cup. Cup stages must come from
-    the knockout vocabulary; league stages stay free-form — the historic
+    the knockout vocabulary or be a play-off before it (dataset.CUP_STAGES);
+    league stages stay free-form — the historic
     sheet mixes md_1/matchday_2 and breaking it retroactively helps nobody.
     """
     errors = []
@@ -325,10 +326,10 @@ def check_cup_rules(ds):
                     f"{lbl}: home_pens == away_pens ({m.home_pens}) — "
                     f"a shootout has a winner"
                 )
-        if is_cup and not m.is_placeholder and m.stage not in dataset.KNOCKOUT_STAGES:
+        if is_cup and not m.is_placeholder and m.stage not in dataset.CUP_STAGES:
             errors.append(
                 f"{lbl}: stage {m.stage!r} is not a knockout stage "
-                f"({', '.join(sorted(dataset.KNOCKOUT_STAGES))})"
+                f"({', '.join(sorted(dataset.CUP_STAGES))})"
             )
     return errors
 

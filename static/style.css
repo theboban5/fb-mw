@@ -1847,6 +1847,15 @@ table.v2-results-compact { table-layout: fixed; width: 100%; }
   background: #ffffff;
   padding: 8px 10px;
 }
+/* A cup's rounds before its bracket (the Presidential FA Cup's regional
+   play-offs) are not drawn here; this one line points at the Matches tab. */
+.v2-br-prelim {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.v2-br-prelim a { font-weight: 700; }
 .v2-br-meta {
   margin: 0 0 4px;
   text-align: center;

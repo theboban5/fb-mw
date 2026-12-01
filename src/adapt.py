@@ -43,6 +43,9 @@ COMPETITION_SLUGS = {
     # Derivation would give the same slug, but this dict doubles as the
     # landing-page order (build._LANDING_ORDER), so listing it pins the row's
     # place in the men's cup group as well as the URL.
+    # The Presidential FA Cup (0076) is the national knockout — every level
+    # of the pyramid in one draw — so it heads that group.
+    "MW_PFAC": "pfac",
     "MW_TOP8": "top8",
 }
 
@@ -58,15 +61,23 @@ STAGE_LABELS = {
     "sf": "Semi-finals",
     "3p": "Third-place play-off",
     "final": "Final",
+    # Before the bracket (dataset.PRELIM_STAGES): the Presidential FA Cup's
+    # regional rounds, which FAM never numbers.
+    "po": "Regional play-offs",
 }
 
 # Sort rank, earliest round first. The third-place play-off sits between the
 # semis and the final because that is when it is played.
 STAGE_ORDER = {"r64": 0, "r32": 1, "r16": 2, "qf": 3, "sf": 4, "3p": 5, "final": 6}
 
+# A cup's rounds in order, play-offs included. Separate from STAGE_ORDER
+# because nt_page builds the national-team bracket tree from that one, and a
+# play-off stage in it would draw an empty column before the round of 64.
+CUP_STAGE_ORDER = {"po": -1, **STAGE_ORDER}
+
 # Short labels for the results pager chips ("SF", not a bare round number).
 STAGE_CHIPS = {"r64": "R64", "r32": "R32", "r16": "R16", "qf": "QF",
-               "sf": "SF", "3p": "3P", "final": "F"}
+               "sf": "SF", "3p": "3P", "final": "F", "po": "Play-offs"}
 
 # Kickoffs are entered in Malawi's clock and shown with the zone named.
 KICKOFF_TZ = dataset.KICKOFF_TZ
@@ -382,7 +393,7 @@ def league_data(ds: "dataset.Dataset", competition_id: str, season_id: str) -> L
     cup_md: "dict[str, int]" = {}
     if is_cup:
         present = sorted({m.stage for _i, m in kept},
-                         key=lambda s: STAGE_ORDER.get(s, len(STAGE_ORDER)))
+                         key=lambda s: CUP_STAGE_ORDER.get(s, len(STAGE_ORDER)))
         cup_md = {s: n for n, s in enumerate(present, start=1)}
 
     matches: "list[MatchView]" = []
@@ -663,9 +674,17 @@ def cup_rounds(matches: "list[MatchView]") -> "list[tuple[str, list[TieView]]]":
     winners of the last round present. Unknown participants are a rendering
     concern — never fake team rows — and "final comes last" is read off
     STAGE_ORDER, not hardcoded per competition.
+
+    Play-off rounds (dataset.PRELIM_STAGES) are not bracket rounds and are
+    left out: the Presidential FA Cup's run to dozens of ties a region, in
+    no order FAM publishes, and would be one column longer than the rest of
+    the page. They are the Matches tab's, filed by region. A cup that has so
+    far played only play-offs therefore has no rounds at all.
     """
     by_stage: "dict[str, list[MatchView]]" = {}
     for m in matches:
+        if m.stage in dataset.PRELIM_STAGES:
+            continue
         by_stage.setdefault(m.stage, []).append(m)
     stages = sorted(by_stage, key=lambda s: STAGE_ORDER.get(s, len(STAGE_ORDER)))
     rounds = [(s, _pair_legs(by_stage[s])) for s in stages]

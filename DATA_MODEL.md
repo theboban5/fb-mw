@@ -142,7 +142,10 @@ matches (home/away team_id, venue_id, competition_id, season_id)
   `matchday_<n>` → `md_<n>`, collapsing the sheet's historic mix). League
   stages are free-form `md_<n>`; on a `type=cup` competition the stage must
   come from the knockout vocabulary: `r64 | r32 | r16 | qf | sf | final | 3p`
-  (`3p` = third-place play-off). Two-legged ties are future work — a `leg`
+  (`3p` = third-place play-off), or `po` — a regional play-off played
+  before the bracket (0076, `dataset.PRELIM_STAGES`). `po` is one stage, not
+  a numbered round: FAM does not number the Presidential FA Cup's play-off
+  rounds, and a guessed round is worse than none. Two-legged ties are future work — a `leg`
   column would sit beside `stage`; every tie is single-leg until then.
 - `source_type`: reporter | rfa | fa | club | facebook | newspaper | whatsapp |
   backfill | placeholder | unknown (blank cells normalize to `unknown`).
@@ -562,6 +565,26 @@ hubs, player pages and the snapshot audit trail work exactly as for leagues.
 - **Shootout kicks are not `goals` rows.** The shootout lives only in the
   pens columns (check 5 would reject kick rows as exceeding the score), and
   penalties never affect standings — a knockout has no table at all.
+- **Play-offs before the bracket** (`stage = po`, 0076). They are not a
+  bracket round: `adapt.cup_rounds` leaves them out, and while they are all
+  there is, the Bracket page says how many are played and links to Matches.
+  There they come first, filed by region — a cup team's `entries."group"` is
+  the region it came through ("Northern Region"), labelling and filtering
+  only `po` matches, so a round-of-32 tie is never "Northern Region" because
+  one side came through the north. A pair of `po` matches between the same
+  two teams with home and away swapped would read as two legs; FAM's
+  play-offs have not repeated a pairing, and nothing stores a round to tell.
+- Teams join a cup as it goes through `add_competition_teams` (0076, admin,
+  `#/entries`): each row is an existing `team_id`, a `club_id` + name (a new
+  first team of that club, the competition's gender), or a name (a new club,
+  refused when a club of that name exists). It never matches a name itself;
+  the portal ranks candidates (`static/report/entries.js`) and a person picks.
+- **Shootouts from the portal**: `set_match_shootout` (0076) writes
+  `home_pens`/`away_pens` on a cup match, refusing what check 7 would. A
+  trigger (`matches_clear_shootout`) removes a shootout when a score
+  correction makes it impossible — on that match or the other leg of its tie
+  — because a stale shootout is a check 7 ERROR, and an ERROR deploys
+  nothing.
 - An unplayed knockout slot (e.g. the final while the semis run) is a
   rendering concern: the bracket shows an em-dash placeholder. **Never
   invent a "TBD" team** in clubs/teams to hold it.
@@ -720,7 +743,8 @@ become one (`tests/test_ideas_private.py` fails if the build names either):
    pens come in pairs, are never level themselves, sit only on a tie's
    deciding leg, and require the match — or, on the deciding leg of a
    two-legged tie, the aggregate — to be level; a cup match's stage must be
-   in the knockout vocabulary (league stages stay free-form).
+   in the knockout vocabulary or `po` (`dataset.CUP_STAGES`; league stages
+   stay free-form).
 8. **Drift**: any match/team/club/player/nt_match ID present in the previous
    `data/canonical/` snapshot but missing from the current fetch is a hard
    fail (catches accidental row deletion). Escape hatch:
