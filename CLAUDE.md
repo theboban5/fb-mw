@@ -106,6 +106,8 @@ static/report/compare.js  two teams side by side, last five: table, form, H2H
 static/report/league_stats.js  leagues against each other: metrics, ranks (Compare tab + boards)
 static/report/ideas.js  #/ideas: sorting, tag filter, quick-add, ▲▼ (0075)
 static/report/entries.js  #/entries: who a pasted team name is (0076)
+static/report/suggestions.js  #/trending's Suggested tab: state, publish args (0077)
+src/suggestions.py     homepage cards the build works out, for approval (0077)
 src/nt.py, nt_page.py  national teams (the nt_* tabs, /flames/ + /scorchers/)
 src/search.py          the site search index
 static/report/app.js   the reporter portal (one file, no framework)
@@ -171,7 +173,8 @@ way. It covers `static/report/results_grid.js`,
 `static/report/match_report.js`, `static/report/squad.js`,
 `static/report/stats.js`, `static/report/pre_match.js`,
 `static/report/compare.js`, `static/report/league_stats.js` and
-`static/report/ideas.js` and `static/report/entries.js`, which import
+`static/report/ideas.js`, `static/report/entries.js` and
+`static/report/suggestions.js`, which import
 nothing but each other; the
 moment one of them needs `document` or `supabase`, its tests stop meaning
 anything.
@@ -206,6 +209,43 @@ fixture and clean up, and they never mutate a real match.
 ---
 
 ## Recent work (Dec 2026)
+
+Homepage suggestions, migration `0077` — `#/trending` → Suggested,
+`src/suggestions.py`:
+
+- **The carousel still aged.** 0030 made it editable, and "Relive the
+  Scorchers' run to the WAFCON Final" led from August to December anyway,
+  because every card had to be thought of and written from a blank form.
+  The one weekend preview ever written (Aug) is the card a colleague asked
+  for every week.
+- **The build suggests, an admin approves.** `suggestions.py` (pure, `today`
+  passed in) writes `/report/suggestions.json` on every build: a weekend
+  preview per league with 2+ fixtures left (Mon–Sun; the pick is the two
+  sides highest in today's table), a round-up of the weekend just gone (Mon–
+  Thu; its `why` says how many fixtures still have no result, because
+  approving freezes the numbers), the Golden Boot race (national leagues at
+  ≥80% scorer coverage only), upsets (4+ places, the table going IN), and a
+  Player of the Week shortlist (goals first; 36 matches have a sheet). Never
+  on the site unapproved — the user's call: "suggestions that can be easily
+  approved", not cards that publish themselves.
+- **One tap**: `publish_trending_suggestion` runs `save_trending_card`'s
+  rules, then makes the card live with its `live_until` and `suggestion_key`
+  (unique; a double tap is one card). "Edit first" is the ordinary editor,
+  filled in, publishing through the same RPC. A suggestion's picture is that
+  match's og card, copied into the trending bucket on approval; if that
+  fails the card publishes text-only and says so.
+- **Cards take themselves down**: the build drops a live card past its
+  `live_until` (`TrendingCard.is_live_at`), and a windowed card leads every
+  card without one. Approving one of a shortlist answers the rest
+  (`group`). The rules are `static/report/suggestions.js`, tested.
+- The home screen's Homepage button reads "Homepage · N to approve". The
+  graphics "Save as homepage draft" now links results/fixtures boards to
+  their first day's page (scorers boards stay blank: the portal has no
+  slugs).
+- **Deploy order**: migration first — the portal selects the new columns,
+  so `#/trending` fails to load without it.
+- Not built: a fan vote for Player of the Week, a Flames/Scorchers card,
+  AI-written words, news links, and publishing a suggestion nobody tapped.
 
 The Presidential FA Cup, migration `0076` — `/pfac/`, `#/entries`, and a
 shootout box on the match screen:

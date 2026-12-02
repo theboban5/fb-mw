@@ -1124,6 +1124,27 @@ a { color: var(--accent); }
   font-weight: 700;
 }
 
+/* Suggested (0077): each one the card as the homepage draws it, why it was
+   suggested, and two buttons. A rule between them, because the previews are
+   tall and two cards running together read as one. */
+.rp-offer {
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.rp-offer .rp-trend-preview { margin-top: 0; }
+.rp-offer [data-offer-editor] { margin-top: 14px; }
+/* Approved: one quiet line, so what is still waiting stays easy to find. */
+.rp-offer.is-done {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.rp-offer-done { font-weight: 700; color: var(--ink); }
+.rp-trend-window { font-weight: 600; }
+
 /* Too many live cards is a warning, never a refusal: which one comes down is
    an editorial decision and not this app's. */
 .rp-trend-warn {

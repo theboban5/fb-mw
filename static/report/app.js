@@ -65,6 +65,9 @@ import * as ix from "./ideas.js";
 // Who a pasted team name is when a competition gains teams (0076), tested in
 // tests/js/test_entries.mjs.
 import * as en from "./entries.js";
+// The homepage suggestions the build works out (0077): which are on the site,
+// which are answered, what Publish sends. tests/js/test_suggestions.mjs.
+import * as sgx from "./suggestions.js";
 
 const view = document.querySelector("[data-view]");
 const flashEl = document.querySelector("[data-flash]");
@@ -1208,6 +1211,28 @@ async function renderHome(params) {
     invalidateReference();
     renderHome(params);
   };
+  if (context.isAdmin) nudgeSuggestions();
+}
+
+/** "Homepage · 3 to approve" on the home screen's button (0077). After the
+ *  screen is drawn and never in its way: two small reads, and any failure
+ *  leaves the button saying "Homepage", which is what it said before. */
+async function nudgeSuggestions() {
+  try {
+    const [offered, keyed] = await Promise.all([
+      loadSuggestions(),
+      supabase.from("trending").select("suggestion_key").neq("suggestion_key", ""),
+    ]);
+    if (keyed.error || !offered.length) return;
+    const n = sgx.pendingCount(offered, keyed.data || [], new Date());
+    const button = view.querySelector('a[href="#/trending"]');
+    if (n && button) {
+      button.textContent = `Homepage · ${n} to approve`;
+      button.href = "#/trending?tab=suggested";
+    }
+  } catch {
+    // Quietly: this is a hint, not a screen.
+  }
 }
 
 /** The team box on the home screen: type part of a name, tap the team, and
@@ -9694,6 +9719,7 @@ const sameLabel = (a, b) =>
   (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 
 const TRENDING_TABS = [
+  ["suggested", "Suggested"],
   ["live", "On the site"],
   ["draft", "Drafts"],
   ["archived", "Archive"],
@@ -9709,11 +9735,43 @@ const TRENDING_STATUS_WORD = {
 async function loadTrending() {
   const { data, error } = await supabase.from("trending")
     .select("card_id,status,eyebrow,headline,body,link_url,link_label," +
-            "image_path,image_alt,image_credit,sort_order,published_at,updated_at")
+            "image_path,image_alt,image_credit,sort_order,published_at,updated_at," +
+            "live_until,suggestion_key")
     .order("sort_order", { ascending: true })
     .order("card_id", { ascending: true });
   if (error) throw error;
   return data || [];
+}
+
+/** The cards the build worked out for this week (0077), or [] — a missing
+ *  file (a local build, a deploy still running) is no suggestions, never an
+ *  error: the rest of the screen works exactly as it did before them. Same
+ *  origin as the portal, so no key and no CORS. */
+async function loadSuggestions() {
+  try {
+    const res = await fetch("suggestions.json", { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data.suggestions) ? data.suggestions : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The build's picture for a suggestion — a match's link-preview card —
+ *  brought into the trending bucket, because a card's photo is a bucket
+ *  object (0030) and the homepage must not depend on a second origin.
+ *  Returns "" rather than throwing: a card that publishes without its photo
+ *  beats an approval that fails over one. */
+async function importSuggestionImage(url) {
+  if (!url) return "";
+  try {
+    const res = await fetch(url, { cache: "force-cache" });
+    if (!res.ok) return "";
+    return await uploadTrendingImage(await res.blob());
+  } catch {
+    return "";
+  }
 }
 
 /** The bucket is public — the static site has to be able to <img src> the
@@ -9745,7 +9803,9 @@ async function uploadTrendingImage(file) {
  *  ask was a front page that grips, and a headline that is three words too
  *  long is obvious here and invisible in a form field. */
 function trendingPreview(card) {
-  const url = trendingImageUrl(card.image_path);
+  // A suggestion's picture is still a URL on the site (image_url); it only
+  // becomes a bucket object when the suggestion is approved.
+  const url = card.image_url || trendingImageUrl(card.image_path);
   return `
     <div class="rp-trend-preview" data-trend-preview>
       ${url ? `<img src="${esc(url)}" alt="${esc(card.image_alt || "")}">`
@@ -9827,7 +9887,8 @@ function trendingFields(card, labels) {
       works on a slow connection. Choosing one replaces what is there when you
       save.</p>
     <input type="hidden" name="image_path" value="${esc(c.image_path || "")}">
-    ${c.image_path ? `
+    <input type="hidden" name="image_url" value="${esc(c.image_url || "")}">
+    ${c.image_path || c.image_url ? `
       <button class="rp-btn is-quiet" type="button" data-drop-photo>Remove photo</button>` : ""}
 
     <label class="rp-label" for="tr-credit-${esc(c.card_id || "new")}">Photo credit</label>
@@ -9872,9 +9933,14 @@ function trendingCard(card, index, total, labels) {
     <details class="rp-sec" data-trend-card="${esc(card.card_id)}">
       <summary>${esc(card.headline)}
         <span class="rp-sec-count">${esc(TRENDING_STATUS_WORD[card.status])}${
-          live ? ` · ${index + 1} of ${total}` : ""}</span></summary>
+          live ? ` · ${index + 1} of ${total}` : ""}${
+          live && card.live_until ? ` · ${esc(sgx.windowNote(card, new Date()))}` : ""}</span></summary>
       <div class="rp-sec-body">
         ${trendingPreview(card)}
+
+        ${card.live_until ? `<p class="rp-hint rp-trend-window">${
+          esc(sgx.windowNote(card, new Date()))}. It was approved from a
+          suggestion, so it takes itself off the homepage then.</p>` : ""}
 
         ${live ? `<p class="rp-hint">The first card is the one most people
           see — the carousel starts there and most readers never swipe. Use
@@ -9927,21 +9993,27 @@ async function renderTrending(params) {
     return;
   }
 
-  const tab = TRENDING_TABS.some(([k]) => k === params.get("tab"))
-    ? params.get("tab") : "live";
-
   h(`<div class="rp-loading"><span class="rp-spinner" aria-hidden="true"></span>
        <p>Loading the homepage…</p></div>`);
 
-  let cards;
+  let cards, offered;
   try {
-    cards = await loadTrending();
+    [cards, offered] = await Promise.all([loadTrending(), loadSuggestions()]);
   } catch (error) {
     h(`<a class="rp-btn is-quiet" href="#/">&larr; My matches</a>
        <p class="rp-empty">Could not load the homepage cards.</p>`);
     flash(humanError(error), "error");
     return;
   }
+
+  // The suggestions are classified against EVERY card, archive included: one
+  // that was approved and later taken down was still answered.
+  const suggested = sgx.classify(offered, cards, new Date());
+  const pending = suggested.filter((x) => x.state === "new").length;
+  // With no tab named, open where the work is: suggestions waiting, else
+  // what is on the site.
+  const tab = TRENDING_TABS.some(([k]) => k === params.get("tab"))
+    ? params.get("tab") : pending ? "suggested" : "live";
 
   const live = cards.filter((c) => c.status === "live");
   // The archive reads newest-first: it is a history, and the card somebody
@@ -9952,7 +10024,8 @@ async function renderTrending(params) {
 
   const counts = {};
   TRENDING_TABS.forEach(([key]) => {
-    counts[key] = cards.filter((c) => c.status === key).length;
+    counts[key] = key === "suggested" ? pending
+      : cards.filter((c) => c.status === key).length;
   });
 
   // Built from EVERY card, not just the tab on screen: a label used on an
@@ -9970,6 +10043,9 @@ async function renderTrending(params) {
     : "";
 
   const blank = {
+    suggested: "Nothing to approve right now. Each weekend the site suggests "
+        + "cards of its own: a preview from Monday, and a round-up, upsets and "
+        + "a Player of the Week shortlist from Monday to Thursday.",
     live: "Nothing is on the homepage. Until a card is published the site "
         + "shows the built-in Scorchers card, exactly as it always has.",
     draft: "No drafts. Write one below and it stays here until you publish it.",
@@ -9999,12 +10075,120 @@ async function renderTrending(params) {
     </details>
 
     <div data-trend-list>
-      ${shown.map((c, i) => trendingCard(c, i, shown.length, labels)).join("")
-        || `<p class="rp-empty">${blank}</p>`}
+      ${tab === "suggested"
+        ? suggestionList(suggested, labels) || `<p class="rp-empty">${blank}</p>`
+        : shown.map((c, i) => trendingCard(c, i, shown.length, labels)).join("")
+          || `<p class="rp-empty">${blank}</p>`}
     </div>
   `);
 
   wireTrending(tab);
+  if (tab === "suggested") wireSuggestions(suggested, tab);
+}
+
+// ── Suggested (0077) ─────────────────────────────────────────────────────────
+// Cards the build worked out — a weekend preview, a round-up, the Golden
+// Boot race, upsets, a Player of the Week shortlist — drawn exactly as the
+// homepage would draw them, each one tap from the site. The point is that the
+// slot stops depending on somebody remembering to write a card every weekend;
+// the human is still the one who decides it goes up.
+//
+// Publish sends the build's words untouched. "Edit first" opens the ordinary
+// editor filled in, and ITS Publish sends what is in the boxes — same RPC,
+// same key, same window, so an edited approval is still recognised as this
+// suggestion and still takes itself down on time.
+
+function suggestionList(suggested, labels) {
+  return suggested.map((x, i) => {
+    if (x.state === "approved") {
+      const where = x.card.status === "live"
+        ? `On the site${x.card.live_until ? ` · ${esc(sgx.windowNote(x.card, new Date()))}` : ""}`
+        : esc(TRENDING_STATUS_WORD[x.card.status] || x.card.status);
+      return `
+        <div class="rp-offer is-done">
+          <span class="rp-offer-done">✓ ${esc(x.card.headline)}</span>
+          <span class="rp-hint">${where} ·
+            <a href="#/trending?tab=${esc(x.card.status)}">see it</a></span>
+        </div>`;
+    }
+    if (x.state !== "new") return "";
+    const fields = { ...x, card_id: `sg${i}`, image_credit: "" };
+    return `
+      <section class="rp-offer" data-offer="${i}">
+        ${trendingPreview(x)}
+        <p class="rp-hint">${esc(x.why)} Comes off the homepage after
+          ${esc(sgx.untilLabel(x.live_until))}.</p>
+        <div class="rp-btn-row">
+          <button class="rp-btn" type="button" data-offer-publish>Publish</button>
+          <button class="rp-btn is-ghost" type="button" data-offer-edit>Edit first</button>
+        </div>
+        <div data-offer-editor hidden>
+          <form class="rp-form" data-trend-form data-offer-form autocomplete="off">
+            ${trendingFields(fields, labels)}
+            <button class="rp-btn" type="submit">Publish</button>
+          </form>
+        </div>
+      </section>`;
+  }).join("");
+}
+
+function wireSuggestions(suggested, tab) {
+  const reload = () => renderTrending(new URLSearchParams(`tab=${tab}`));
+  const done = (noPhoto) => {
+    requestRebuild();
+    flash(noPhoto
+      ? "Published without its picture (it could not be fetched) — it appears "
+        + "on the homepage at the next build."
+      : "Published — it appears on the homepage at the next build.",
+      noPhoto ? "warn" : "ok");
+    reload();
+  };
+
+  view.querySelectorAll("[data-offer]").forEach((host) => {
+    const item = suggested[Number(host.dataset.offer)];
+    const editor = host.querySelector("[data-offer-editor]");
+
+    host.querySelector("[data-offer-edit]").onclick = (event) => {
+      editor.hidden = !editor.hidden;
+      event.target.textContent = editor.hidden ? "Edit first" : "Close the editor";
+      if (!editor.hidden) editor.querySelector('[name="headline"]').focus();
+    };
+
+    const publish = host.querySelector("[data-offer-publish]");
+    publish.onclick = async () => {
+      let noPhoto = false;
+      const ok = await trendingAction(publish, "Publishing…", async () => {
+        const path = await importSuggestionImage(item.image_url);
+        noPhoto = Boolean(item.image_url) && !path;
+        const { error } = await supabase.rpc("publish_trending_suggestion",
+          sgx.publishArgs(item, {}, path));
+        if (error) throw error;
+      });
+      if (ok) done(noPhoto);
+    };
+
+    // The edited version. trendingArgs uploads a photo chosen here; with none
+    // chosen, the suggestion's own picture comes along unless Remove photo
+    // cleared it. Whatever fails, the boxes keep what was typed.
+    const form = host.querySelector("[data-offer-form]");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const note = form.querySelector("[data-upload-note]");
+      const button = form.querySelector('button[type="submit"]');
+      let noPhoto = false;
+      const ok = await trendingAction(button, "Publishing…", async () => {
+        const { p_card_id: _unused, ...edits } = await trendingArgs(form, null, note);
+        if (!edits.p_image_path && form.image_url.value) {
+          edits.p_image_path = await importSuggestionImage(form.image_url.value);
+          noPhoto = !edits.p_image_path;
+        }
+        const { error } = await supabase.rpc("publish_trending_suggestion",
+          sgx.publishArgs(item, edits));
+        if (error) throw error;
+      });
+      if (ok) done(noPhoto);
+    });
+  });
 }
 
 /** Read one editor form into the argument list save_trending_card takes,
@@ -10119,13 +10303,15 @@ function wireTrending(tab) {
 
     form.querySelector("[data-drop-photo]")?.addEventListener("click", (e) => {
       form.image_path.value = "";
+      form.image_url.value = "";
       form.photo.value = "";
       // The credit goes with the photo it credits. The site already drops an
       // orphaned one, so leaving it would be invisible — right up until a NEW
       // photo went on this card and inherited somebody else's byline.
       form.image_credit.value = "";
       e.target.remove();
-      const preview = form.closest(".rp-sec-body")?.querySelector("[data-trend-preview] img");
+      const preview = form.closest(".rp-sec-body, .rp-offer")
+        ?.querySelector("[data-trend-preview] img");
       if (preview) preview.replaceWith(
         Object.assign(document.createElement("div"),
           { className: "rp-trend-noimg", textContent: "No photo" }));
@@ -11470,6 +11656,8 @@ function wireGraphics(type, competitions, teams, accents, format) {
       competitionName: form.eyebrow.value.trim() || autoEyebrow,
       standfirstLeft: range, standfirstRight: "",
       seasonLabel: season?.label || "", matches,
+      // The homepage draft's link: the first day the board shows (0077).
+      firstDate: dates[0] || "",
       headline: form.headline.value.trim(), subtext: form.subtext.value.trim(),
       background: bgColor, accent: isAll ? null : (accents[compId] || null),
     };
@@ -11730,15 +11918,22 @@ function wireGraphics(type, competitions, teams, accents, format) {
       const eyebrow = type === "editorial" ? state.eyebrow
         : type === "scorers" ? "Top scorers"
         : type === "fixtures" ? "Weekend preview" : "Results";
+      // A results or fixtures board links to its first day's page, which the
+      // build writes for every date with a match. It was blank, so every
+      // draft from here needed a link typed before it could be worth
+      // publishing. A scorers board stays blank: its page is under the
+      // competition's slug, and the build is the only thing that knows those.
+      const link = state.firstDate ? `/matches/${state.firstDate}.html` : "";
       const { error } = await supabase.rpc("save_trending_card", {
         p_card_id: null, p_eyebrow: eyebrow, p_headline: headline, p_body: body,
-        p_link_url: "", p_link_label: "", p_image_path: imagePath,
+        p_link_url: link, p_link_label: link ? "All the matches" : "",
+        p_image_path: imagePath,
         p_image_alt: "", p_image_credit: "",
       });
       if (error) throw error;
     });
     if (ok) {
-      flash("Saved as a homepage draft — add a link and publish it from there.", "ok");
+      flash("Saved as a homepage draft — check it and publish it from there.", "ok");
       location.hash = "#/trending?tab=draft";
     }
   };

@@ -32,7 +32,8 @@ sys.path.insert(0, ROOT)
 import validate  # noqa: E402
 from src import (adapt, dataset, derby, events, flags, home, hubs,  # noqa: E402
                  match_page, matches_page, nt, nt_match_page, nt_page, og_card,
-                 officials, render, scorers, quiz, search, standings, trending)
+                 officials, render, scorers, quiz, search, standings,
+                 suggestions, trending)
 
 STATIC = os.path.join(ROOT, "static")
 TEMPLATES = os.path.join(ROOT, "templates")
@@ -780,6 +781,32 @@ def _commit_sha():
         return ""
 
 
+def _write_suggestions(dist, ds, leagues, today, now, match_pages,
+                       player_pages, match_cards):
+    """/report/suggestions.json: the cards #/trending offers for approval.
+
+    Public, like everything it is made from — fixtures, tables, scorers — and
+    under /report/ only because that is the one screen that reads it. Never
+    a reason to fail a build: a suggestion that cannot be worked out is a
+    suggestion nobody is offered, and the homepage is exactly as it was.
+    """
+    try:
+        items = suggestions.suggestions(ds, leagues, today,
+                                        match_pages=match_pages,
+                                        player_pages=player_pages,
+                                        og=match_cards)
+    except Exception as exc:  # noqa: BLE001 — see the docstring
+        print(f"WARNING: homepage suggestions skipped: {exc!r}")
+        items = []
+    out = os.path.join(dist, "report", "suggestions.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump({"built_at": now.isoformat(timespec="seconds"),
+                   "today": today, "suggestions": items},
+                  fh, ensure_ascii=False, indent=1)
+    return len(items)
+
+
 def _write_build_info(dist, ds, club_ids, data_read_at, tz):
     """Publish what the ops dashboard needs to know about this build.
 
@@ -1000,7 +1027,9 @@ def main(argv):
     # The homepage carousel (0030). Its photos are fetched before the page is
     # written because the markup names their local filenames; a card whose
     # photo could not be brought local still renders, pointing at the bucket.
-    live_cards = ds.live_trending()
+    # `now` drops a card past its live_until (0077): an approved round-up
+    # takes itself off on Thursday night, at the 00:01 CAT build.
+    live_cards = ds.live_trending(now)
     if len(live_cards) > trending.COMFORTABLE_LIVE:
         print(f"WARNING: {len(live_cards)} trending cards are live. Every one "
               f"is a photo on the homepage; {trending.COMFORTABLE_LIVE} or "
@@ -1061,6 +1090,12 @@ def main(argv):
     events.build_page(dist, css_ver=render.css_version(STATIC),
                       fl=flags.Flags(STATIC), updated=updated, now=now)
 
+    # The homepage suggestions (0077) for #/trending to approve. After the
+    # match cards, because a suggestion about a match borrows its card as the
+    # photo. Written on every build, so the list follows the results in.
+    n_suggested = _write_suggestions(dist, ds, leagues, today, now,
+                                     match_pages, player_pages, match_cards)
+
     # Written last: club_hub_ids is only known once the leagues are built, and
     # the file should describe a build that actually finished.
     _write_build_info(dist, ds, club_hub_ids, data_read_at, tz)
@@ -1068,6 +1103,7 @@ def main(argv):
     print(f"Built {dist}/  " + " | ".join(parts)
           + (f" | {n_archive} past seasons" if n_archive else "")
           + (f" | {len(live_cards)} trending" if live_cards else "")
+          + (f" | {n_suggested} suggested" if n_suggested else "")
           + f" | {n_clubs} club hubs | {n_players} player pages"
           + f" | {n_matches} match pages ({len(match_cards)} with a card)"
           + (f" | {n_officials} official pages" if n_officials else "")

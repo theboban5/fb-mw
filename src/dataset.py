@@ -24,7 +24,7 @@ Schema conventions (as built — do not "fix"):
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import concurrent.futures
 import csv
 import io
@@ -88,7 +88,10 @@ SUPABASE_ONLY_TABS = {
     # the same answer it gives when nobody has published a card yet.
     "trending": ("card_id", "status", "eyebrow", "headline", "body",
                  "link_url", "link_label", "image_path", "image_alt",
-                 "image_credit", "sort_order", "published_at"),
+                 "image_credit", "sort_order", "published_at",
+                 # 0077. When an approved suggestion stops rendering, and which
+                 # suggestion it was. Absent on an older snapshot: no window.
+                 "live_until", "suggestion_key"),
 }
 
 TABS = tuple(TAB_GIDS) + tuple(SUPABASE_ONLY_TABS)
@@ -650,10 +653,41 @@ class TrendingCard:
     image_credit: str
     sort_order: int
     published_at: str
+    # 0077. When the card stops rendering ("" = until archived), and the
+    # /report/suggestions.json key it was approved from ("" = written by
+    # hand). Defaulted because every card before 0077 has neither.
+    live_until: str = ""
+    suggestion_key: str = ""
 
     @property
     def is_live(self) -> bool:
+        """Published. Says nothing about the window — see is_live_at."""
         return self.status == "live"
+
+    def is_live_at(self, now: "datetime") -> bool:
+        """Published AND inside its window at `now` (an aware datetime).
+
+        The status stays `live` after the window closes: the row is a record
+        of what was published, and the build is what stops rendering it. That
+        is the whole point of the window — a round-up approved on Monday is
+        wrong by Saturday, and "remember to archive it" is the chore that left
+        the WAFCON card up from August to December.
+
+        A window that does not parse renders the card rather than hiding it:
+        Postgres cannot store one, and hiding a published card over a string
+        nobody typed would be the quieter failure.
+        """
+        if not self.is_live:
+            return False
+        if not self.live_until:
+            return True
+        try:
+            until = datetime.fromisoformat(self.live_until)
+        except ValueError:
+            return True
+        if until.tzinfo is None:
+            until = until.replace(tzinfo=timezone.utc)
+        return now < until
 
     @property
     def sort_key(self) -> "tuple[int, str]":
@@ -683,11 +717,19 @@ class Dataset:
     officials: "dict[str, Official]" = field(default_factory=dict)
     trending: "dict[str, TrendingCard]" = field(default_factory=dict)
 
-    def live_trending(self) -> "list[TrendingCard]":
+    def live_trending(self, now: "datetime | None" = None) -> "list[TrendingCard]":
         """The homepage carousel, in the order it renders. Empty is normal —
-        the landing page then falls back to its hand-written feature card."""
-        return sorted((c for c in self.trending.values() if c.is_live),
-                      key=lambda c: c.sort_key)
+        the landing page then falls back to its hand-written feature card.
+
+        With `now`, a card past its live_until is left out (0077), and every
+        card WITH a window renders before every card without one: a window
+        means somebody approved it for this week, and an evergreen card that
+        has been up since August should not lead in front of it. sort_order
+        still decides within each half.
+        """
+        cards = [c for c in self.trending.values()
+                 if (c.is_live_at(now) if now is not None else c.is_live)]
+        return sorted(cards, key=lambda c: (not c.live_until, *c.sort_key))
 
     def active_season(self) -> Season:
         """The single season with status=active. Never the system clock."""
@@ -1096,6 +1138,8 @@ def parse_trending(text: str) -> "dict[str, TrendingCard]":
             # column meant anything belongs.
             _int(r.get("sort_order", "") or "0", "sort_order", "trending", i),
             r.get("published_at", ""),
+            r.get("live_until", ""),
+            r.get("suggestion_key", ""),
         ), "trending", i)
     return out
 

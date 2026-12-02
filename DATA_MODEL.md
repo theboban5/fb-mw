@@ -187,6 +187,8 @@ matches (home/away team_id, venue_id, competition_id, season_id)
 - `seasons.status`: active | complete
 - `trending.status`: draft | live | archived (0030). Only `live` renders.
   `archived` is off the site and kept — the whole reason it is not a delete.
+  Since 0077 a live card past its `live_until` does not render either, and
+  keeps its status: it is a record of what was up.
 
 ## Hard rules the build enforces
 
@@ -463,7 +465,8 @@ CI, so it was changed roughly never and the front of the site aged in public.
 
 - **`trending`** — `card_id`, `status`, `eyebrow`, `headline`, `body`,
   `link_url`, `link_label`, `image_path`, `image_alt`, `image_credit`,
-  `sort_order`, `published_at`. Everything but the headline is optional, and
+  `sort_order`, `published_at`, `live_until`, `suggestion_key` (both 0077).
+  Everything but the headline is optional, and
   every omission renders as nothing: no photo is a text-only card, no link is
   a card that is not a link. `src/trending.py` renders the live ones as a
   scroll-snap carousel in place of the old featured card; **no live cards
@@ -493,6 +496,18 @@ CI, so it was changed roughly never and the front of the site aged in public.
   offline build renders the cards text-only. **Nothing ever deletes an
   object** — `duplicate_trending_card` copies the path, so two rows can share
   one, and reference-counting them would cost more than the storage does.
+- **Suggestions (0077).** `src/suggestions.py` works out cards from the
+  build's own data — a weekend preview, a round-up, the Golden Boot race,
+  upsets, a Player of the Week shortlist — and `build.py` writes them to
+  `/report/suggestions.json`. They are never on the site until an admin
+  approves one in `#/trending` → Suggested, through
+  `publish_trending_suggestion` (one call: it runs `save_trending_card`'s
+  rules, then makes the card live with its window). `suggestion_key` is the
+  JSON's key, unique, so a double tap publishes one card; `''` is a card
+  written by hand. `live_until` is when the card stops rendering
+  (`TrendingCard.is_live_at`; NULL = until archived), and **a card with a
+  window renders before every card without one**, so this week's round-up
+  leads a card that has been up since August. Nothing parses either column.
 - **Drafts and the archive are in the public snapshot.** `data/canonical/` is
   committed to a public repository and this tab goes there with the rest, so
   an unpublished card is unannounced rather than secret. `created_by` and the
