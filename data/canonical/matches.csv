@@ -1980,6 +1980,7 @@ MW_SRFA_2627_183,MW_SRFA,MW_2026_27,md_24,24,2026-12-03,03:00,MW_B_002,MW_NFC_M1
 MW_SRFA_2627_184,MW_SRFA,MW_2026_27,md_24,24,2026-12-04,03:00,MW_B_002,MW_NY_M1,MW_MS_M1,,,scheduled,,reporter,,,,unconfirmed,,,,,,,,,,,,,,,,,
 MW_NDL_2627_100,MW_NDL,MW_2026_27,md_19,19,2026-11-29,03:00,MW_MCJ_002,MW_EXFC_M1,MW_SBU_M1,3,0,played,,reporter,,MW_REP_003,2026-11-30T05:42:36.712094+00:00,confirmed,MW_REP_003,2026-11-30T05:42:36.712094+00:00,,,,,,,,,,,,,,,
 MW_NRFA2_2627_169,MW_NRFA2,MW_2026_27,md_13,13,2026-11-28,15:00,MW_ESIGOHLEN,MW_ESIG_M1,MW_LUWE_M1,2,1,played,,reporter,,MW_REP_004,2026-12-01T15:20:52.032405+00:00,confirmed,MW_REP_004,2026-12-01T15:20:52.032405+00:00,,,,,,,,,,,,,,,
+MW_NDL_2627_101,MW_NDL,MW_2026_27,md_20,20,2026-12-01,03:00,MW_B_001,MW_CBWE_M1,MW_NU_M1,2,0,played,,reporter,,MW_REP_003,2026-12-02T06:19:02.589246+00:00,confirmed,MW_REP_003,2026-12-02T06:19:02.589246+00:00,,,,,,,,,,,,,,,
 MW_SL_2016_001,MW_SL,MW_2016,,,2016-04-16,,,MW_MAFC_M1,MW_MZUZ_M1,1,0,played,,backfill,https://www.rsssf.org/tablesm/malaw2016.html,,,confirmed,,,,,,,,,,,,,,,,,
 MW_SL_2016_002,MW_SL,MW_2016,,,2016-04-16,,,MW_KB_M1,MW_CIVO_M1,2,2,played,,backfill,https://www.rsssf.org/tablesm/malaw2016.html,,,confirmed,,,,,,,,,,,,,,,,,
 MW_SL_2016_003,MW_SL,MW_2016,,,2016-04-16,,,MW_BULL_M1,MW_MB_M1,0,0,played,,backfill,https://www.rsssf.org/tablesm/malaw2016.html,,,confirmed,,,,,,,,,,,,,,,,,
